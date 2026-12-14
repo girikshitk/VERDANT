@@ -26,7 +26,7 @@ function createAntialias(gl,makeProgram,quad){
   if(depth)gl.deleteRenderbuffer(depth);
   if(texture)gl.deleteTexture(texture);
   target=color=depth=texture=null;
-  samples=0;
+  samples=0;requested=-1;
  }
  function attach(format,point,count){
   const buffer=gl.createRenderbuffer();
@@ -68,11 +68,11 @@ function createAntialias(gl,makeProgram,quad){
   const n=useMSAA?maxSamples:0;
   if(w===width&&h===height&&n===requested)return;
   release();
-  width=w;height=h;requested=n;
-  if(n&&allocate(n))return;
+  width=w;height=h;
+  if(n&&allocate(n)){requested=n;return}
   release();
   if(!fxaa)fxaa=makeProgram('edge smoothing',Shaders.skyVS,Shaders.fxaaFS);
-  if(fxaa&&allocate(0))return;
+  if(fxaa&&allocate(0)){requested=n;return}
   // The default surface has depth, so allocation failure still leaves a
   // usable game. Never try to use an incomplete framebuffer.
   release();
@@ -101,5 +101,17 @@ function createAntialias(gl,makeProgram,quad){
   }
  }
  const mode=()=>samples?samples+'× MSAA':texture?'FXAA':'Off';
- return {limit,resize,begin,finish,mode};
+ return {limit,maxSamples,resize,begin,finish,mode,release,bytes:()=>target?width*height*8*Math.max(samples,1):0};
+}
+
+// Device memory is a coarse RAM hint. Reserve headroom for streamed meshes,
+// the ground atlas and paint maps before choosing a framebuffer format.
+function renderPlan(w,h,dpr,quality,limit,samples,ram){
+ const budget=(ram<=2?96:ram<=4?160:256)*1048576;
+ const shadow=Math.min(quality.shadow,ram<=4?1024:2048);
+ const available=budget-24*1048576-4*shadow*shadow;
+ const pixels=Math.min(quality.pixels,Math.floor(available/16));
+ const [width,height]=imageSize(w,h,dpr,{...quality,pixels},limit);
+ const msaa=quality.msaa&&samples>1&&width*height*8*(1+samples)<=available;
+ return {width,height,msaa,shadow,budget};
 }

@@ -133,5 +133,5 @@ function createBirds(gl,program){
   }
   gl.disable(gl.BLEND);
  }
- return {draw,count:()=>visible};
+ return {draw,bytes:data.byteLength,count:()=>visible};
 }

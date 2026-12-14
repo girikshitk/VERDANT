@@ -17,6 +17,15 @@ for(let i=0;i<vertices.length;i+=12){
  for(const b of [vertices[i+9],vertices[i+10]])assert.ok(A.joints[b]);
  assert.ok(vertices[i+11]>=0&&vertices[i+11]<=1);
 }
+const trail=A.build(true);
+assert.ok(trail.parts.jacket&&trail.parts.scarf&&trail.parts.satchel&&trail.parts.bootR);
+assert.ok(!trail.parts.underwear&&parts.underwear);
+assert.ok(trail.vertices.every(Number.isFinite));
+assert.ok(trail.indices.every(k=>k<trail.vertices.length/12));
+for(let i=0;i<trail.vertices.length;i+=12){
+ assert.ok(A.joints[trail.vertices[i+9]]&&A.joints[trail.vertices[i+10]]);
+ assert.ok(trail.vertices[i+11]>=0&&trail.vertices[i+11]<=1);
+}
 const p={x:0,y:1.7,z:0,vx:0,vz:0,ground:true,swim:false};
 for(const [name,state] of Object.entries({idle:{},walk:{vz:-5},sprint:{vz:-9},jump:{ground:false},swim:{swim:true,vz:-3.8}})){
  Object.assign(p,state);

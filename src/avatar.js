@@ -10,7 +10,7 @@ const Avatar=(()=>{
   sockets['shoulder'+side]=['arm'+side,s*.225,1.5,0];
  }
  const rgb=hex=>[16,8,0].map(k=>((hex>>k)&255)/255);
- function build(){
+ function build(trail=false){
   const skin=0xc77d55,light=0xcf845b,warm=0xb86e4a,shade=0x9b5339;
   const hair=0x291e23,cloth=0x153445,band=0x0e2130,trim=0x51b6aa;
   const vertices=[],indices=[],parts={};
@@ -52,6 +52,44 @@ const Avatar=(()=>{
    const rows=[-1,-.72,0,.72,1].map(t=>[y+t*h,w*Math.sqrt(1.001-t*t),d*Math.sqrt(1.001-t*t),x,z]);
    loft(bone,c,rows,n);
   }
+  const canvas=0x1e6768,yoke=0x143841,lining=0x75c4a4,scarf=0xf07538,brass=0xf4b954;
+  const leather=0x76422e,pants=0x303846,boot=0x4b302b;
+  if(trail){
+   part('jacket');
+   loft('spine',canvas,[
+    [.95,.204,.145,0,0,'hips',1,yoke],[.985,.209,.146,0,0,'hips',1],
+    [1.06,.182,.129,0,0,'hips',.75],[1.12,.184,.134,0,0,'hips',.4],
+    [1.19,.176,.126],[1.29,.208,.145,0,0,'chest',.58],
+    [1.384,.229,.161,0,0,'chest',1],[1.422,.237,.156,0,0,'chest',1,yoke],
+    [1.49,.247,.138,0,0,'chest',1,yoke],[1.536,.172,.112,0,0,'chest',1,yoke],
+    [1.56,.071,.073,0,0,'chest',1,yoke]
+   ],20,(p,x,z,j)=>{if(j===6||j===7)p[1]+=.046*Math.abs(x)});
+   loft('hips',boot,[[1.008,.204,.149],[1.069,.194,.143]],20);
+   oval('hips',brass,0,1.04,-.146,.044,.029,.009,8);
+   // Folded scarf with an off-centre knot and two pointed ends.
+   part('scarf');
+   loft('chest',scarf,[[1.49,.135,.136],[1.53,.169,.151],[1.554,.13,.128,0,0,'neck',.2,0xb93b22],
+    [1.588,.121,.12,0,0,'neck',.34],[1.604,.086,.093,0,0,'neck',.44,0xffad55]],
+    16,(p,x,z,j)=>{p[1]-=.056*Math.max(-z,0)*(1-j*.22)+.019*x});
+   oval('chest',0xd64c23,.074,1.53,.129,.06,.048,.05);
+   for(const s of [-1,1])loft('chest',s<0?scarf:0xff9c46,[
+    [1.314+s*.044,.003,.005,.124+s*.07,.203],[1.41,.047,.012,.112+s*.044,.183],
+    [1.515,.025,.018,.084,.155]],7);
+   part('satchel');
+   for(const s of [-1,1]){
+    loft('spine',leather,[
+     [1.055,.035,.015,.157,.085*s,'hips',.7],[1.172,.033,.012,.077,.127*s],
+     [1.29,.032,.012,-.008,.148*s,'chest',.57],[1.399,.034,.013,-.083,.152*s,'chest',1],
+     [1.485,.036,.016,-.144,.116*s,'chest',1],[1.544,.034,.015,-.16,.055*s,'chest',1]
+    ],8);
+   }
+   // Squared leather field pouch on the belt, with flap and clasp.
+   loft('hips',leather,[[.925,.097,.044,.107,.139],[.944,.114,.062,.107,.139],
+    [1.078,.112,.064,.107,.139],[1.115,.089,.05,.107,.139]],8);
+   loft('hips',0xa66337,[[1.01,.101,.064,.107,.146],[1.073,.119,.073,.107,.146],
+    [1.112,.109,.061,.107,.137],[1.12,.07,.045,.107,.137]],8);
+   oval('hips',brass,.107,1.024,.212,.016,.016,.008,8);
+  }else{
   part('torso');
   loft('spine',skin,[
    [.94,.154,.105,0,0,'hips',1],[1.04,.162,.111,0,0,'hips',.78],
@@ -64,6 +102,8 @@ const Avatar=(()=>{
    if(z<0&&j>=5&&j<=7)p[2]+=.014*Math.exp(-x*x*28);
    if(z>0&&j>=2&&j<=8)p[2]-=.012*Math.exp(-x*x*33);
   });
+  }
+  part('neck');
   loft('neck',warm,[[1.485,.087,.076,0,.02,'chest',1],[1.55,.071,.07,0,.009,'chest',.35],
    [1.607,.063,.069,0,-.002],[1.68,.077,.07,0,-.018,'head',1]]);
   part('head');
@@ -92,14 +132,48 @@ const Avatar=(()=>{
    loft('head',i%2?0x35252a:0x302329,[[y-.038,.002,.002,x-.018,z-.006],
     [y,.03,.021,x,z],[y+.038,.032,.036,x+.009,z+.03],[y+.047,.006,.01,x+.021,z+.04]],8);
   }
+  if(trail){
+   part('trousers');
+   loft('hips',pants,[[.835,.16,.099],[.895,.19,.133],[.99,.19,.137],[1.035,.173,.115]]);
+  }else{
   part('underwear');
   loft('hips',cloth,[[.844,.152,.088,0,.008],[.89,.183,.123,0,.007],[.952,.192,.131,0,.006],
    [1.028,.169,.118,0,0,'spine',.19]],24);
   loft('hips',band,[[1.012,.175,.121,0,0,'spine',.14],[1.049,.167,.117,0,0,'spine',.23]],24);
   loft('hips',trim,[[1.039,.171,.1195,0,0,'spine',.2],[1.045,.17,.119,0,0,'spine',.22]],24);
+  }
   for(const [s,side] of [[-1,'L'],[1,'R']]){
    const thigh='thigh'+side,shin='shin'+side,foot='foot'+side;
    const arm='arm'+side,forearm='forearm'+side,hand='hand'+side;
+   if(trail){
+    const x=s*.104;
+    part('trousers'+side);
+    loft(thigh,pants,[
+     [.16,.051,.057,x,0,shin,1],[.239,.067,.075,x,.012,shin,1],
+     [.292,.064,.073,x,.019,shin,1],[.353,.08,.084,x,.018,shin,1],
+     [.451,.067,.073,x,.004,shin,.95,yoke],[.505,.071,.079,x,-.012,shin,.51],
+     [.57,.079,.087,x,-.007,shin,.07],[.637,.091,.09,x],[.748,.101,.108,x],
+     [.833,.107,.126,x,0,'hips',.23],[.919,.106,.13,s*.093,.004,'hips',.75],
+     [.98,.085,.11,s*.09,.005,'hips',1]
+    ],14);
+    loft(thigh,0x222938,[[.656,.096,.099,x],[.694,.102,.107,x]],14);
+    part('boot'+side);
+    loft(foot,boot,[[.002,.06,.131,x,-.072],[.032,.069,.146,x,-.072,foot,0,0x24202a],
+     [.05,.067,.144,x,-.072],[.087,.063,.134,x,-.066],[.126,.055,.069,x,-.006,shin,.65],
+     [.19,.064,.065,x,0,shin,1],[.221,.068,.071,x,.003,shin,1,leather]],14);
+    loft(shin,leather,[[.188,.067,.07,x],[.22,.074,.076,x,.005],[.236,.07,.075,x,.007]],12);
+    oval(shin,brass,x+s*.07,.209,0,.008,.012,.02,8);
+    part('sleeve'+side);
+    loft(arm,canvas,[
+     [.886,.034,.043,s*.301,-.044,forearm,1,boot],[.973,.054,.056,s*.293,-.024,forearm,1,leather],
+     [.986,.055,.059,s*.291,-.02,forearm,1,brass],[.99,.05,.056,s*.29,-.02,forearm,1,light],
+     [1.102,.056,.06,s*.277,.006,forearm,.96,skin],[1.115,.069,.078,s*.275,.007,forearm,.93,lining],
+     [1.163,.069,.074,s*.268,.006,forearm,.5,lining],[1.18,.071,.078,s*.267,0,forearm,.24],
+     [1.29,.079,.085,s*.255,0],[1.394,.085,.089,s*.243,0],
+     [1.421,.092,.105,s*.235,0,arm,0,yoke],[1.475,.092,.104,s*.225,0,arm,0,yoke],
+     [1.52,.069,.072,s*.208,0,'chest',.41,yoke],[1.534,.004,.005,s*.19,0,'chest',.87,yoke]
+    ],14);
+   }else{
    part('shorts'+side);
    loft(thigh,cloth,[[.753,.095,.104,s*.104],[.819,.102,.117,s*.101,0,'hips',.12],
     [.896,.103,.125,s*.094,.006,'hips',.68],[.965,.092,.113,s*.09,.007,'hips',1]],16);
@@ -127,6 +201,7 @@ const Avatar=(()=>{
     [1.436,.083,.089,s*.23,.002],[1.485,.08,.08,s*.217,.002,'chest',.14],
     [1.519,.047,.055,s*.205,.007,'chest',.56],[1.527,.002,.002,s*.19,.008,'chest',.85]
    ],14);
+   }
    part('hand'+side);
    loft(hand,skin,[[.792,.022,.041,s*.306,-.053],[.838,.027,.047,s*.305,-.05],
     [.877,.029,.036,s*.302,-.045,forearm,.27],[.909,.032,.035,s*.299,-.04,forearm,1]],12);
@@ -213,22 +288,29 @@ const Avatar=(()=>{
   return {palette,reset,update,socket,state:()=>swim>.5?'swim':air>.5?'jump':run>.5?'sprint':pace>.1?'walk':'idle'};
  }
  function create(gl){
-  const data=build(),pose=rig(),vao=gl.createVertexArray();
+  const pose=rig(),vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
   gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
   for(const [i,id] of [0,1,2,7].entries()){
    gl.enableVertexAttribArray(id);gl.vertexAttribPointer(id,3,gl.FLOAT,false,48,i*12);
   }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);
   gl.bindVertexArray(null);
-  const count=data.indices.length;
+  const model={...pose,draw,equip};
+  function equip(name){
+   const data=build(name==='trail');
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+   gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
+   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
+   gl.bindVertexArray(null);
+   model.outfit=name;model.bytes=data.vertices.byteLength+data.indices.byteLength;
+   model.triangles=data.indices.length/3;model.parts=data.parts;
+  }
   function draw(p){
    p.i('instanced',4);p.u('bones[0]',pose.palette);
-   gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
+   gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,model.triangles*3,gl.UNSIGNED_SHORT,0);
   }
-  return {...pose,draw,parts:data.parts,triangles:count/3};
+  return model;
  }
  return {create,rig,build,joints,sockets};
 })();

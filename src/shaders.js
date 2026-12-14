@@ -27,7 +27,7 @@ layout(location=6)in float tint;
 layout(location=7)in vec3 joint;
 uniform mat4 bones[17];
 uniform mat4 vp,lightVP;
-uniform int instanced;
+uniform int instanced,tree;
 uniform float time,wind,grassRange,focalPixels,plantRange;
 uniform vec3 eye;
 centroid out vec3 vWorld,vNormal,vColor;
@@ -102,6 +102,19 @@ void main(){
  }else if(instanced==1){
   float s=sin(yaw),c=cos(yaw);
   mat2 r=mat2(c,-s,s,c);
+  // Vary the actual branch spread, taper, twist and lean in bind space.
+  // The packed yaw and tint are stable across seed replay, LOD and shadows.
+  if(tree==1){
+   vec3 shape=fract(vec3(yaw,tint,yaw+tint)*vec3(3.71,19.37,7.13))-.5;
+   float crown=smoothstep(.2,5.8,p.y);
+   vec2 spread=1.+crown*(shape.xy*.58+shape.z*(crown-.5)*.62);
+   float twist=crown*shape.z*.94;
+   mat2 spin=mat2(cos(twist),-sin(twist),sin(twist),cos(twist));
+   q.xz=spin*(p.xz*spread)+shape.yx*.39*max(p.y,0.)*crown;
+   q.y+=dot(p.xz,shape.xz)*.38*crown;
+   nn.xz=spin*(nn.xz/spread);
+   vColor*=1.+vec3(shape.y*.18,shape.x*.05,-shape.y*.11)*crown;
+  }
   q.xz=r*(q.xz*scale.x);q.y*=scale.y;nn.xz=r*nn.xz;
   nn=normalize(nn/vec3(scale.x,scale.y,scale.x));
   if(footing.x>0.){
@@ -160,33 +173,60 @@ float shadow(vec3 n){
  return mix(1.,s,smoothstep(.12,.30,day)*(1.-smoothstep(.40,.5,edge)));
 }
 
-vec3 ground(vec3 n,float dist,vec2 imprint){
+vec3 ground(inout vec3 n,float dist,vec2 imprint){
  vec2 p=vWorld.xz;
- float cover=vField.x;
  vec3 brush=texture(paint,p*.125).rgb;
  vec3 wash=texture(paint,mat2(.072,.052,-.052,.072)*p).rgb;
- float marks=(brush.r-.5)*.35+(wash.r-.5)*.26;
- float field=vField.y+marks*.74;
- float light=smoothstep(.42,.52,field);
- vec3 c=vColor;
- // Cooler hollows, warm flowering ridges and small exposed earthen patches.
- vec3 turf=c*mix(vec3(.64,.85,1.03),vec3(1.09,1.06,.82),light);
- turf+=vec3(.092,.065,.005)*smoothstep(.68,.74,field);
- float soil=1.-smoothstep(.06,.21,field+marks*.5);
- turf=mix(turf,vec3(.63,.49,.31),soil*.87);
- c=mix(c,turf,cover);
- c*=1.+marks*(.48+.56*cover);
+ // The same mip chain projects onto both cliff faces without stretching.
+ vec3 weights=n*n;weights*=weights;weights/=max(dot(weights,vec3(1.)),.001);
+ float cliff=weights.x*texture(paint,vWorld.zy*vec2(.21,.39)).r+
+             weights.z*texture(paint,vWorld.xy*vec2(.21,.39)).r+weights.y*brush.r;
+ float marks=(cliff-.5)*.38+(wash.r-.5)*.24;
+ float broad=noise(p*.094);
+ float field=vField.y+marks*.68+.18*(broad-.5);
+ float soil=1.-smoothstep(.08,.27,field+marks*.45);
+ float cover=vField.x;
+ vec3 turf=vColor*mix(vec3(.61,.84,1.05),vec3(1.12,1.06,.79),smoothstep(.36,.57,field));
+ turf+=vec3(.093,.065,.01)*smoothstep(.65,.76,field);
+ vec3 earth=mix(vec3(.38,.245,.195),vec3(.72,.57,.345),smoothstep(.23,.74,broad+marks));
+ turf=mix(turf,earth,soil*.91);
+ vec3 c=mix(vColor,turf,cover);
+ c*=1.+marks*(.51+.48*cover);
  c*=mix(1.,.91,cover*smoothstep(12.,32.,dist));
- float steep=smoothstep(.21,.57,1.-n.y);
- vec3 stone=mix(vec3(.32,.36,.40),vec3(.72,.66,.56),smoothstep(.32,.76,noise(p*.11+vWorld.y*.22)));
- stone*=.88+.12*smoothstep(-.3,.25,sin(vWorld.y*.87+noise(p*.04)*4.));
- c=mix(c,stone,steep*.92);
- float chips=smoothstep(.16,.72,brush.b)*(.37+.58*soil)*(1.-smoothstep(7.,23.,dist));
- c=mix(c,mix(c*.59,vec3(.82,.75,.60),smoothstep(.42,.59,wash.r)),chips);
+
+ // Warm dry flats and pale snow pick up different wind-carved ridges.
+ float snow=smoothstep(.57,.8,min(vColor.b,vColor.g))*smoothstep(.44,.71,vColor.r);
+ float sand=smoothstep(.105,.31,vColor.r-vColor.b)*(1.-cover)*(1.-snow);
+ float phase=dot(p,vec2(6.4,13.7))+sin(p.x*2.3+p.y)*1.8+broad*15.;
+ float fine=1.-smoothstep(.42,2.4,fwidth(phase));
+ float ripple=(sin(phase)+.24*sin(phase*2.))*.5;
+ vec3 snowColor=mix(vec3(.56,.70,.83),vec3(.98,.99,1.),smoothstep(.06,.82,broad+marks*.65));
+ c=mix(c,snowColor+vec3(.038)*ripple*fine,snow*.91);
+ c*=1.+sand*(.134*ripple*fine+.16*(broad-.5));
+
+ // Offset the exposed rock boundary by the brush pattern. Filter thin seams.
+ float bare=(1.-cover)*(1.-sand)*(1.-snow);
+ float rock=max(smoothstep(.14,.49,1.-n.y+marks*.31),bare*(1.-smoothstep(.34,.63,vColor.g))*.83);
+ float strata=vWorld.y*3.8+dot(p,vec2(.32,-.16))+broad*4.+cliff*.69;
+ float layer=sin(strata);
+ float seam=1.-smoothstep(-1.,-.66,layer);
+ float strataFade=1.-smoothstep(.45,2.,fwidth(strata));
+ vec3 stone=mix(vec3(.26,.29,.36),vec3(.69,.61,.51),smoothstep(.16,.83,broad+marks));
+ stone=mix(stone,stone*vColor*1.78,.46)*(.96+(.11*layer-.16*seam)*strataFade);
+ c=mix(c,stone,rock);
+ float chips=smoothstep(.14,.69,brush.b)*(.36+.58*soil)*(1.-smoothstep(7.,23.,dist));
+ c=mix(c,mix(c*.61,vec3(.87,.76,.58),smoothstep(.42,.59,wash.r)),chips*(1.-snow));
  float petals=smoothstep(.09,.67,brush.g)*smoothstep(.04,.42,imprint.g);
  c=mix(c,vec3(1.,.66,.76)+wash.r*.17,petals);
- c*=.72+.28*smoothstep(.0,1.45,vWorld.y);
- return c;
+ // Surface gradient in world metres. Fade relief before the fine strokes alias.
+ float relief=marks*(.023+.051*rock)+.018*chips-.028*rock*seam;
+ vec3 dx=dFdx(vWorld),dy=dFdy(vWorld),u=cross(dy,n),v=cross(n,dx);
+ float det=dot(dx,u);
+ vec2 gradient=vec2(dFdx(relief),dFdy(relief))+
+  vec2(dFdx(ripple),dFdy(ripple))*fine*(.014*sand+.007*snow);
+ vec3 grad=(gradient.x*u+gradient.y*v)*sign(det)/max(abs(det),.000001);
+ n=normalize(n-clamp(grad,vec3(-.34),vec3(.34))*(1.-smoothstep(8.,34.,dist)));
+ return c*(.72+.28*smoothstep(.0,1.45,vWorld.y));
 }
 
 void main(){

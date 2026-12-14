@@ -34,3 +34,15 @@ assert.equal(batch.instances,2);
 assert.equal(batch.xyz[5],-1);
 assert.equal(batch.words.byteLength,40);
 console.log('Passed native resolution, sample fallback, frustum and packed prop tests.');
+const plan=(ram,w,h,preset=q.high,samples=4)=>ctx.renderPlan(w,h,1,preset,8192,samples,ram);
+assert.equal(plan(8,1920,1080).msaa,true);
+assert.equal(plan(8,3840,2160).msaa,false);
+assert.equal(plan(2,1920,1080).shadow,1024);
+assert.equal(plan(2,1920,1080).msaa,false);
+assert.equal(plan(8,800,600,q.low).msaa,false);
+assert.equal(plan(8,800,600,q.high,0).msaa,false);
+for(const ram of [2,4,8]){
+ const p=plan(ram,3840,2160);
+ assert.ok(p.width*p.height*(p.msaa?40:16)+p.shadow**2*4<p.budget);
+}
+console.log('Passed graphics budget and shadow cap tests.');

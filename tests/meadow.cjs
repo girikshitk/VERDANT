@@ -42,6 +42,11 @@ const G=context.Geometry,meshes=G.library();
 assert.equal(meshes.length,53);
 for(const [i,mesh] of meshes.entries()){
  assert.ok(mesh.length && mesh.length%27===0 && mesh.every(Number.isFinite), G.names[i]);
+ const far=G.distant(i);
+ if(far){
+  assert.ok(far.length>0 && far.length%27===0 && far.length<mesh.length && far.every(Number.isFinite),G.names[i]);
+  assert.deepEqual(far,G.distant(i));
+ }
  const limit=G.crownCounts[G.names[i]];
  if(limit)assert.ok(limit%3===0 && limit<mesh.length/9);
 }

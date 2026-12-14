@@ -55,7 +55,7 @@ function createPropRenderer(gl,models,attrs){
   const small=(type>=11&&type<=14)||(type>=24&&type<=32)||type===44||type===45;
   const tree=type<9||(type>=16&&type<=23)||type===49;
   const casts=type<11||(type>=16&&type<=23)||(type>=33&&!small&&type!==52);
-  const g={vao,buffer,count,small,casts,footing:footingFor(Geometry.names[type],tree),wind:small?.34:tree?.10:0,
+  const g={vao,buffer,count,small,casts,tree,footing:footingFor(Geometry.names[type],tree),wind:small?.34:tree?.10:0,
            words:new Uint32Array(320),used:0,bytes:0};
   groups.push(g);
   return g;
@@ -63,7 +63,9 @@ function createPropRenderer(gl,models,attrs){
  const batches=models.map((model,i)=>{
   const full=group(model,model.count,i);
   const core=Geometry.crownCounts[Geometry.names[i]];
-  return {full,far:core?group(model,core,i):full};
+  const mid=core?group(model,core,i):full;
+  const far=model.distant?group(model.distant,model.distant.count,i):mid;
+  return {full,mid,far};
  });
  function append(g,src,i){
   const offset=g.used;
@@ -79,16 +81,17 @@ function createPropRenderer(gl,models,attrs){
   for(const g of groups)g.used=0;
   for(const c of chunks){
    for(const m of c.props){
-    const {full,far}=batches[m.type];
+    const {full,mid,far}=batches[m.type];
     if(shadowPass&&!full.casts)continue;
-    const radius=models[m.type].radius*m.scale;
+    const radius=models[m.type].radius*m.scale*(full.tree?1.22:1);
     for(let i=0;i<m.words.length;i+=5){
      const x=m.xyz[i],y=m.xyz[i+1],z=m.xyz[i+2];
      const d2=(x-eye[0])**2+(z-eye[2])**2;
      if(full.small&&d2>=range*range)continue;
      if(!frustum.intersects(x,y,z,radius))continue;
-     const detail=!shadowPass&&c.lod===0&&d2<100*100;
-     append(detail?full:far,m.words,i);
+     const cutoff=full.small?18:full.tree?(shadowPass?34:76):40;
+     const batch=d2>cutoff*cutoff?far:shadowPass||d2>42*42?mid:full;
+     append(batch,m.words,i);
     }
    }
   }
@@ -103,6 +106,7 @@ function createPropRenderer(gl,models,attrs){
    p.u('wind',wind*g.wind);
    p.u('plantRange',g.small?range:0);
    p.u('footing',g.footing);
+   p.i('tree',g.tree?1:0);
    gl.drawArraysInstanced(gl.TRIANGLES,0,g.count,g.used/5);
    total+=g.used/5;
   }
@@ -112,7 +116,17 @@ function createPropRenderer(gl,models,attrs){
   return {submitted,stagingBytes:groups.reduce((s,g)=>s+g.words.byteLength,0),
    bufferBytes:groups.reduce((s,g)=>s+g.bytes,0)};
  }
- return {draw,stats};
+ function trim(){
+  for(const g of groups){
+   if(g.bytes){
+    gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,0,gl.STREAM_DRAW);
+    g.bytes=0;
+   }
+   if(g.words.length>320)g.words=new Uint32Array(320);
+  }
+ }
+ return {draw,stats,trim};
 }
 
 // A 16x16 ring covers the largest active neighbourhood (13x13). Each tile
@@ -141,7 +155,7 @@ function createGroundAtlas(gl){
    staging[(j+1)*stride+i]=src[(j*(n+1)+i)*5+1];
   write(d,n);
  }
- return {upload,remove:c=>write(c,0)};
+ return {upload,bytes:(stride*side)**2*4,remove:c=>write(c,0)};
 }
 
 // Local height of the conforming base, downhill lean, and burial depth.

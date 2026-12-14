@@ -124,7 +124,7 @@ function createMeadow(gl, W) {
  }
  // The second band only needs four triangles per tuft, with no bend joints.
  const nearCount=indices.length;
- for(let i=0;i<4;i++)indices.push(i*5,i*5+1,i*5+4);
+ for(let i=0;i<7;i++)indices.push(i*5,i*5+1,i*5+4);
  const blades=gl.createBuffer(),ib=gl.createBuffer(),vao=gl.createVertexArray();
  gl.bindVertexArray(vao);
  gl.bindBuffer(gl.ARRAY_BUFFER,blades);
@@ -226,16 +226,20 @@ function createMeadow(gl, W) {
    for(const t of tiles.values()){
     if(t.outer!==outer||!t.count)continue;
     const x=t.tx*8+4,z=t.tz*8+4;
-    if((x-eye[0])**2+(z-eye[2])**2>limit*limit)continue;
+    const d2=(x-eye[0])**2+(z-eye[2])**2;
+    if(d2>limit*limit)continue;
     if(!frustum.intersects(x,t.midY,z,t.radius))continue;
     gl.bindBuffer(gl.ARRAY_BUFFER,t.buffer);
     gl.vertexAttribPointer(3,3,gl.FLOAT,false,16,0);
     gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,16,12);
-    gl.drawElementsInstanced(gl.TRIANGLES,outer?12:nearCount,gl.UNSIGNED_SHORT,outer?nearCount*2:0,t.count);
+    // Once blades start fading, keep each tip and drop the bend joint.
+    const simple=outer||d2>(range*.57+3)**2;
+    gl.drawElementsInstanced(gl.TRIANGLES,outer?12:simple?21:nearCount,gl.UNSIGNED_SHORT,simple?nearCount*2:0,t.count);
     drawn+=t.count;
    }
   }
   gl.bindVertexArray(null);
  }
- return {prepare,draw,retain,clear,petals,stats:()=>({tiles:tiles.size,tufts:drawn,instanceBytes:bytes})};
+ const fixedBytes=map.byteLength+Math.floor(512*512*4/3)*4+shape.length*4+indices.length*2;
+ return {prepare,draw,retain,clear,petals,fixedBytes,stats:()=>({tiles:tiles.size,tufts:drawn,instanceBytes:bytes})};
 }

@@ -2,7 +2,40 @@
 
 [Explore VERDANT](https://girikshitk.github.io/VERDANT/) in a WebGL 2 browser, or download and open `index.html` to play offline. The landscape, plants, weather and sound are generated locally.
 
-![Third-person view in the cherry grove on Balanced, seed 924](docs/player-2.8.webp)
+![Trail scout in the cherry grove on Balanced, seed 924](docs/scout-2.9.webp)
+
+## 2.9 — Trail scout and landscape update
+
+Choose **Outfit** in the pause menu to switch between Trail scout and the original base character. The jacket, scarf, leather satchel, trousers and boots follow the same skeleton. Switching outfits reuses the two mesh buffers. The [Trail scout GLB](docs/VERDANT-Trail-Scout.glb) includes seven editable mesh groups and five animation clips.
+
+Trees vary in twist, lean, spread and taper. The seed fixes each shape across detail levels and shadow passes. Distant trees retain their main branch and crown positions with fewer polygons. The terrain shader projects brush marks onto cliffs, layers rock seams and adds wind ridges to sand and snow. Fine relief fades into the distance.
+
+| [Sand Sea in 2.8](docs/sand-2.8.webp) | [Sand Sea in 2.9](docs/sand-2.9.webp) |
+| --- | --- |
+| ![Original sand](docs/sand-2.8.webp) | ![Wind-carved ripples](docs/sand-2.9.webp) |
+
+### Profiling on your computer
+
+Press **F3** during play. The panel updates once a second with median and 95th-percentile frame intervals, the latest available GPU timer reading, estimated graphics allocations and the anti-aliasing mode. Lower frame times are better. For 60 FPS the frame budget is about 16.7 ms. GPU timing requires a browser and driver that expose the WebGL timer extension.
+
+The displayed graphics estimate counts live mesh buffers, terrain textures, anti-aliasing targets, the drawing surface and shadow map. It excludes driver overhead, browser compositing, queued work, worker memory and JavaScript. The budget uses a coarse device RAM hint. Resizing or switching presets recalculates the budget, falling back to FXAA before reducing resolution. Hiding the tab releases the scene targets, shadow map and grass buffers. Returning rebuilds them.
+
+### Chromium profile
+
+Values run from 2.8 to 2.9. The last column estimates 2.9 graphics allocations. JavaScript heap is the main page after forced collection. Both builds used seed 924, the same short walking route and camera movement, three warm-up frames and 12 measured frames per preset. Chromium 158 ran at 640 × 360 with High internally at 800 × 450. This environment used SwiftShader on a shared CPU. Each frame includes a synchronous pixel readback. These timings are sensitive to host load and cannot predict desktop GPU performance.
+
+| Preset | Mean triangles | Draw calls | Median ms | Slowest ms | JS heap MiB | Graphics MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Balanced | 1,625,260 → 709,861 | 157 → 166 | 1497 → 1239 | 1812 → 3740 | 2.00 → 2.04 | 20.01 |
+| High | 2,622,029 → 1,131,877 | 208 → 217 | 2607 → 2103 | 3596 → 9464 | 2.17 → 2.22 | 38.45 |
+| Low | 605,302 → 274,667 | 93 → 99 | 481 → 397 | 582 → 595 | 1.96 → 2.01 | 9.75 |
+| Balanced again | 1,625,260 → 709,861 | 157 → 166 | 1760 → 1244 | 2942 → 2144 | 2.06 → 2.12 | 20.01 |
+
+One High frame took 9,464 ms. A separate High-only repeat with the same workload measured a 2,297 ms median and 3,360 ms maximum. The cause of the outlier remains unconfirmed.
+
+The extra detail levels trade a few draw calls and some static mesh storage for fewer transformed vertices. The short run is useful for checking the workload and repeatability. It cannot establish long-session memory stability or rule out stalls. A separate visibility test at 440 × 247 on Balanced reduced estimated graphics allocations from 15.36 MiB to 7.46 MiB and restored them on return.
+
+To reproduce, install Python Playwright and use a Chromium binary. Run `python tests/profile.py` from the repository. Set `CHROME` to the executable path if needed. Set `SOFTWARE=1` for the SwiftShader comparison. Pass a second build directory as the script's first argument to exercise that build with the same harness. The game itself has no runtime dependencies.
 
 ## 2.8 — Playable explorer
 
@@ -17,7 +50,7 @@ The explorer has a 17-joint rig and original procedural animations for breathing
 - Keep the original scale in metres. The in-game bind pose uses Y up and faces −Z.
 - For fitted clothes, preserve joint names and use up to two bone influences per vertex. The shader blends the two corresponding matrices from `avatar.palette`. The generated mesh has separate index ranges in `avatar.parts`.
 - For a rigid accessory, use the world transform returned by `avatar.socket(name)`. Available names are `head`, `back`, `waist`, `shoulderL/R`, `handL/R` and `footL/R`. The GLB prefixes these markers with `Socket_`.
-- The shorts form part of the base silhouette. Keep the covered area concealed when replacing them. An equipment menu and runtime asset importer are outside this version.
+- The shorts form part of the base silhouette. Keep the covered area concealed when replacing them. The outfit selector swaps complete looks. A runtime asset importer is outside this version.
 
 ### Birds
 

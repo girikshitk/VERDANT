@@ -57,3 +57,40 @@ function createView(){
  }
  return {camera,toggle,scroll,third:()=>third,visible:()=>show};
 }
+
+// Opt in only. Never wait on a timer query in the render loop.
+function createProfile(gl,out,memory){
+ let enabled=false,ext,query,pending=false,gpu=null,last=0,started=0;
+ const intervals=[];
+ function toggle(){
+  enabled=!enabled;out.hidden=!enabled;last=0;intervals.length=0;gpu=null;
+  if(enabled){
+   out.textContent='Sampling frames…';
+   ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+   if(ext)query=gl.createQuery();
+  }else if(query){gl.deleteQuery(query);query=null;pending=false}
+ }
+ function start(now){
+  if(!enabled)return;
+  if(last&&now>last)intervals.push(now-last);
+  if(!last)started=now;
+  last=now;
+  if(query&&pending&&gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)){
+   gpu=gl.getParameter(ext.GPU_DISJOINT_EXT)?null:gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6;
+   pending=false;
+  }
+  if(query&&!pending)gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
+ }
+ function end(){
+  if(!enabled)return;
+  if(query&&!pending){gl.endQuery(ext.TIME_ELAPSED_EXT);pending=true}
+  if(last-started<1000||!intervals.length)return;
+  intervals.sort((a,b)=>a-b);
+  const m=memory(),mb=n=>(n/1048576).toFixed(1);
+  const pct=q=>intervals[Math.ceil(q*intervals.length)-1].toFixed(1);
+  out.textContent='Frame  '+pct(.5)+' ms  ·  p95 '+pct(.95)+' ms\nGPU  '+(gpu===null?'timer unavailable':gpu.toFixed(1)+' ms')+
+   '\nGraphics est.  '+mb(m.estimatedBytes)+' / '+mb(m.budget)+' MiB\nTargets  '+mb(m.targets)+' MiB  ·  '+aa.mode();
+  started=last;intervals.length=0;
+ }
+ return {start,end,toggle,reset(){last=0;intervals.length=0}};
+}
