@@ -5,7 +5,7 @@ const canopy={3:[19,22],4:[0,17],5:[0,17],6:[0,0,17,3],7:[0,16,1,23],8:[1,1,22],
 const density={3:.10,4:.03,5:.03,6:.26,7:.44,8:.38,9:.06,12:.035,13:.50,14:.45,15:.10,16:.025,17:.009,18:.03,19:.045,21:.30,22:.28,24:.06,25:.33,26:.02,27:.12,28:.24,29:.32,30:.24,31:.45,32:.21,33:.025,34:.015,37:.02,38:.09,39:.35,40:.025,41:.10,43:.15,44:.01,45:.02,46:.03,47:.15,49:.20,51:.015};
 const floorPlants={3:[13,13,24],4:[11,11,12,12],5:[12,12,11],6:[11,24,14,32],7:[24,24,14,32,11],8:[11,32,14],9:[11,12,31],12:[31,11],13:[24,24,10,11],14:[24,11,32],15:[11,11,25],16:[25],17:[25],18:[25],19:[11,31],21:[12,11,24],22:[13,24],24:[31,31,11],25:[14,24,11],26:[13,11],27:[26,11,25],28:[24,32,14],29:[11,24,14],30:[11,12,14],31:[24,32,24],32:[24,32],33:[25],35:[],37:[32],38:[31,13,32],39:[24,24,24,14],40:[26,26,26,11],41:[25,11],43:[13,13,24],44:[15],45:[27,27,11],46:[11,25],47:[13,11,12],49:[11,31],51:[32]};
 const solid=new Set([0,1,2,3,4,5,6,7,8,9,16,17,18,19,20,21,22,23,34,35,36,37,38,39,42,43]);
-self.onmessage=e=>{let {cx,cz,lod,seed,epoch}=e.data;W.setSeed(seed);let N=lod===0?48:lod===1?24:12,step=SIZE/N,ox=cx*SIZE,oz=cz*SIZE;let verts=new Float32Array((N+1)*(N+1)*9),water=new Float32Array((N+1)*(N+1)*9),idx=[],wi=[],hmin=1e5,hmax=-1e5,fs=[];
+self.onmessage=e=>{let {cx,cz,lod,seed,epoch}=e.data;W.setSeed(seed);let N=lod===0?48:lod===1?24:8,step=SIZE/N,ox=cx*SIZE,oz=cz*SIZE;let verts=new Float32Array((N+1)*(N+1)*9),water=new Float32Array((N+1)*(N+1)*9),idx=[],wi=[],hmin=1e5,hmax=-1e5,fs=[];
 for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){let x=ox+i*step,z=oz+j*step,f=W.fields(x,z),k=j*(N+1)+i;fs[k]=f;hmin=Math.min(hmin,f.h);hmax=Math.max(hmax,f.h)}
 // Normal samples use already computed interior heights, independent boundary samples at edge.
 for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){let k=j*(N+1)+i,x=ox+i*step,z=oz+j*step,f=fs[k],h=f.h,a=(i?fs[k-1].h:W.height(x-step,z))-(i<N?fs[k+1].h:W.height(x+step,z)),b=2*step,c=(j?fs[k-N-1].h:W.height(x,z-step))-(j<N?fs[k+N+1].h:W.height(x,z+step)),l=Math.hypot(a,b,c),n=[a/l,b/l,c/l];verts.set([x,h,z,...n,...W.surface(x,z,f)],k*9);water.set([x,f.water+.035,z,0,1,0,h-f.water,f.temp,0],k*9)}
@@ -62,7 +62,7 @@ if(lod<2){
  for(let k=0;k<=8;k++){let px=x+dx*k,pz=z+dz*k,q=W.fields(px,pz),w=.52+(k/8)*.25,lx=px-dz*w,lz=pz+dx*w,rx=px+dz*w,rz=pz-dx*w;
  let lh=Math.max(W.height(lx,lz),q.water)+.13,rh=Math.max(W.height(rx,rz),q.water)+.13;
  if(k&&Math.max(lh,rh)>prev+.30)break;
- prev=Math.max(lh,rh);rows.push([lx,lh,lz,0,1,0,-1,q.temp,1,rx,rh,rz,0,1,0,-1,q.temp,1]);}
+ prev=Math.max(lh,rh);rows.push([lx,lh,lz,0,1,0,-(1+k*.18),q.temp,1,rx,rh,rz,0,1,0,-(1+k*.18),q.temp,1]);}
  if(rows.length<5||rows[0][1]-prev<1.2)continue;
  let base=water.length/9+ribbons.length/9;for(let row of rows)ribbons.push(...row);
  for(let k=0;k<rows.length-1;k++){let a=base+k*2;wi.push(a,a+2,a+1,a+1,a+2,a+3);}
@@ -70,4 +70,4 @@ if(lod<2){
  }
 }
 if(ribbons.length){let combined=new Float32Array(water.length+ribbons.length);combined.set(water);combined.set(ribbons,water.length);water=combined;}
-let indices=new Uint16Array(idx),waterIndices=new Uint16Array(wi),instances=batches.map(a=>new Float32Array(a)),co=new Float32Array(colliders);self.postMessage({cx,cz,lod,epoch,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax,cascadeCount},[verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};
+let indices=new Uint16Array(idx),packedWater=W.packWater(water,wi),waterIndices=packedWater.indices,instances=batches.map(a=>W.packInstances(a)),co=new Float32Array(colliders);verts=W.packTerrain(verts);water=packedWater.vertices;self.postMessage({cx,cz,lod,epoch,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax,cascadeCount},[verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};
