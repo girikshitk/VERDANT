@@ -15,3 +15,6 @@ Custom WebGL 2, shared geometry and instanced draw calls, up to four terrain wor
 `node tests/world-test.cjs` and `node tests/frontiers-test.cjs` pass deterministic seeds, shared LOD elevations, geometry/indices, the mesh library, retained prop positions, weather bounds and biome coverage (100 × 100 km sample, seed 924). Browser navigation and native graphics context creation were blocked in the build environment. The real WebGL render, shader compilation/linking and RTX 4060 performance could not be verified here. JavaScript syntax and generator tests were verified. If the browser shows an error, try the supplied local server or another hardware-accelerated browser.
 
 The hosted version uses the portable single-file build as `index.html`. The modular version is at `source.html`.
+
+## 2.1 — Living details
+Five biome-aware mesh types (lupins, cattails, fungal logs, moss-covered stones, ice clusters), three GPU-animated wildlife populations (birds, butterflies, fireflies), directional sun glows through broken clouds, and rain-darkened terrain with wet highlights. 49 mesh types; the original 52 biomes remain. Wildlife is decorative and bounded by the nearby cell grid.
