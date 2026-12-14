@@ -1,5 +1,5 @@
 importScripts('world.js');
-const W=World,SIZE=128,COUNT=49;
+const W=World,SIZE=128,COUNT=53;
 // A common placement grid for all LODs: retained objects never change position or scale.
 const canopy={3:[19,22],4:[0,17],5:[0,17],6:[0,0,17,3],7:[0,16,1,23],8:[1,1,22],9:[1,20],12:[20,23],13:[4,4,5,22],14:[7,4],15:[6,6,21],16:[8,21],17:[8],18:[8,21],19:[6,20],21:[2,2,0],22:[19,5,22],24:[1,20],25:[3,3,18],26:[5,20],27:[20,6,0],28:[16,16,1],29:[17,17,1],30:[18,18,1],31:[22,4,16],32:[4,22],33:[21,8],34:[23],35:[],37:[23,1],38:[19,23],39:[17,0,19],40:[20],41:[21,21,8],43:[19,22],44:[23],45:[0,6],46:[20,6],47:[19,19,17],49:[20,20,1],51:[20]};
 const density={3:.10,4:.03,5:.03,6:.26,7:.44,8:.38,9:.06,12:.035,13:.50,14:.45,15:.10,16:.025,17:.009,18:.03,19:.045,21:.30,22:.28,24:.06,25:.33,26:.02,27:.12,28:.24,29:.32,30:.24,31:.45,32:.21,33:.025,34:.015,37:.02,38:.09,39:.35,40:.025,41:.10,43:.15,44:.01,45:.02,46:.03,47:.15,49:.20,51:.015};
@@ -33,4 +33,41 @@ for(let j=Math.floor(oz/8);j<Math.ceil((oz+SIZE)/8);j++)for(let i=Math.floor(ox/
  let s=.65+W.hash(i,j,1205)*.8;
  put(t,x,z,s,W.hash(i,j,1206)*6.283,.86+W.hash(i,j,1207)*.22,s,f.h);
 }
-let indices=new Uint16Array(idx),waterIndices=new Uint16Array(wi),instances=batches.map(a=>new Float32Array(a)),co=new Float32Array(colliders);self.postMessage({cx,cz,lod,epoch,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax},[verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};
+
+// Regional discoveries. World-space cell ownership prevents duplicates at chunk boundaries.
+for(let j=Math.floor(oz/12);j<Math.ceil((oz+SIZE)/12);j++)for(let i=Math.floor(ox/12);i<Math.ceil((ox+SIZE)/12);i++){
+ let x=(i+.12+.76*W.hash(i,j,1401))*12,z=(j+.12+.76*W.hash(i,j,1402))*12;
+ if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let r=W.hash(i,j,1403);if(r>.35)continue;
+ let f=W.fields(x,z),b=W.biome(f,x,z),d=f.water-f.h,t=-1;
+ if(d<-.12&&[9,12,19,23,24,26,27,37,49,51].includes(b)&&r<.16)t=49;
+ else if(d<-.15&&[16,17,18,19,20,23,32,33,34,41,44,51].includes(b)&&r<.10)t=50;
+ else if(d<-.12&&[6,7,8,13,21,25,28,29,31,38,39].includes(b)&&f.wet>.53&&r<.27)t=51;
+ else if(d<.12&&d> -3.2&&[2,23,26].includes(b)&&r<.35)t=52;
+ if(t<0||lod===2&&t>50||lod===1&&t===52)continue;
+ if(W.normal(x,z,2)[1]<.68)continue;let s=.7+W.hash(i,j,1404)*.85;
+ put(t,x,z,s,W.hash(i,j,1405)*6.283,.85+W.hash(i,j,1406)*.26,s,f.h);
+}
+// Small stream cascades follow actual sampled terrain, with a separate animated water-material flag.
+// The ribbon is generated only near a wet source, on descending slopes. No fluid simulation.
+let ribbons=[],cascadeCount=0;
+if(lod<2){
+ for(let j=Math.floor(oz/24);j<Math.ceil((oz+SIZE)/24);j++)for(let i=Math.floor(ox/24);i<Math.ceil((ox+SIZE)/24);i++){
+ let x=(i+.15+.7*W.hash(i,j,1411))*24,z=(j+.15+.7*W.hash(i,j,1412))*24;
+ if(x<ox+2||x>=ox+SIZE-2||z<oz+2||z>=oz+SIZE-2)continue;
+ let f=W.fields(x,z),dep=f.water-f.h;if(f.temp<.27||f.wet<.48||f.water<1||dep<.10||dep>4.5)continue;
+ let best=null;
+ for(let k=0;k<8;k++){let a=k*Math.PI/4,dx=Math.cos(a),dz=Math.sin(a),end=W.fields(x+dx*8,z+dz*8);let drop=f.water-Math.max(end.h,end.water);if(drop>1.6&&(!best||drop>best.drop))best={dx,dz,drop};}
+ if(!best)continue;
+ let {dx,dz}=best,rows=[],prev=f.water+.11;
+ for(let k=0;k<=8;k++){let px=x+dx*k,pz=z+dz*k,q=W.fields(px,pz),w=.52+(k/8)*.25,lx=px-dz*w,lz=pz+dx*w,rx=px+dz*w,rz=pz-dx*w;
+ let lh=Math.max(W.height(lx,lz),q.water)+.13,rh=Math.max(W.height(rx,rz),q.water)+.13;
+ if(k&&Math.max(lh,rh)>prev+.30)break;
+ prev=Math.max(lh,rh);rows.push([lx,lh,lz,0,1,0,-1,q.temp,1,rx,rh,rz,0,1,0,-1,q.temp,1]);}
+ if(rows.length<5||rows[0][1]-prev<1.2)continue;
+ let base=water.length/9+ribbons.length/9;for(let row of rows)ribbons.push(...row);
+ for(let k=0;k<rows.length-1;k++){let a=base+k*2;wi.push(a,a+2,a+1,a+1,a+2,a+3);}
+ cascadeCount++;
+ }
+}
+if(ribbons.length){let combined=new Float32Array(water.length+ribbons.length);combined.set(water);combined.set(ribbons,water.length);water=combined;}
+let indices=new Uint16Array(idx),waterIndices=new Uint16Array(wi),instances=batches.map(a=>new Float32Array(a)),co=new Float32Array(colliders);self.postMessage({cx,cz,lod,epoch,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax,cascadeCount},[verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};
