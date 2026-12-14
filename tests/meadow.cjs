@@ -46,3 +46,44 @@ for(const [i,mesh] of meshes.entries()){
  if(limit)assert.ok(limit%3===0 && limit<mesh.length/9);
 }
 console.log('Passed terrain seams, packed masks, seed replay, wet/dry boundaries and all 53 meshes.');
+
+// Check the packed root of each plant and rock against the triangle drawn
+// beneath it, including coarse terrain and negative chunk coordinates.
+vm.runInContext(src('visibility.js'),context);
+let tile;
+const atlas=context.createGroundAtlas({
+ createTexture(){return {}}, activeTexture(){}, bindTexture(){},
+ texStorage2D(){}, texParameteri(){},
+ texSubImage2D(target,level,x,y,width,height,format,type,data){
+  tile={x,y,width,height,data:data.slice(0,width*height)};
+ }
+});
+let roots=0,columns=0;
+for(const d of [a,...[0,1,2].map(lod=>chunk(-14,-17,lod))]){
+ const n=[48,24,8][d.lod],v=view(d);
+ atlas.upload(d);
+ assert.deepEqual([tile.x,tile.y,tile.width,tile.height,tile.data[0]],
+  [((d.cx%16+16)%16)*50,((d.cz%16+16)%16)*50,50,n+2,n]);
+ for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)
+  assert.equal(tile.data[(j+1)*50+i],v.getFloat32((j*(n+1)+i)*20+4,true));
+ for(const [type,bytes] of d.instances.entries()){
+  if(G.names[type]==='lily')continue;
+  const data=context.instanceData(bytes,type).xyz;
+  for(let k=0;k<data.length;k+=5){
+   const x=(data[k]/128-d.cx)*n,z=(data[k+2]/128-d.cz)*n;
+   const i=Math.min(n-1,Math.floor(x)),j=Math.min(n-1,Math.floor(z));
+   const u=x-i,w=z-j;
+   const h=(dx,dz)=>v.getFloat32(((j+dz)*(n+1)+i+dx)*20+4,true);
+   const ground=u+w<=1?(1-u-w)*h(0,0)+u*h(1,0)+w*h(0,1):
+    (u+w-1)*h(1,1)+(1-u)*h(0,1)+(1-w)*h(1,0);
+   assert.ok(Math.abs(ground-data[k+1])<.002,G.names[type]+' at LOD '+d.lod);
+   roots++;
+   if(G.names[type]==='basalt')columns++;
+  }
+ }
+ atlas.remove(d);
+ assert.equal(tile.data[0],0);
+}
+assert.ok(columns>0);
+assert.deepEqual(Object.keys(context.World.weather(17,75,7)).sort(),['cloud','fog','snow','wind']);
+console.log('Verified '+roots+' terrain anchors including '+columns+' basalt clusters, atlas eviction and weather channels.');

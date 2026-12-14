@@ -4,6 +4,20 @@
 
 ![Morning light across the cherry grove, seed 924, Balanced preset](docs/cherry-grove.webp)
 
+## 2.7 — Grounded slopes and smoother shadows
+
+The downhill edge of a basalt cluster now reaches the hillside. Each object uses the height of the triangle actually drawn under it, at all three terrain resolutions. A 2.44 MiB height texture lets the vertex shader fit individual pillars, arch supports, grass roots and other contact points across chunk boundaries. Tree trunks stay upright above their roots. Water lilies float.
+
+| [Before · 2.6](docs/slope-2.6.webp) | [After · 2.7](docs/slope-2.7.webp) |
+| --- | --- |
+| ![Downhill pillars hovering over the hillside](docs/slope-2.6.webp) | ![The same pillars embedded in the slope](docs/slope-2.7.webp) |
+
+Both views use seed 924 on Balanced at X −1745, Z −2095 at 17:42. Look at the left foot of the tall formation in the middle.
+
+Balanced and High now render the shadow map every daylight frame with the same wind and terrain as the main view. The shadow grid tracks player motion in whole texels and rotates continuously with the sun. This costs more GPU time. Low keeps dynamic shadow maps off.
+
+Rain, thunderstorms, lightning, rain sounds and wet surface effects have been removed. Clouds, fog, wind, snow and the day/night cycle remain.
+
 ## 2.6 — Smoother grass and foliage
 
 The renderer keeps a fixed pixel grid during play. Open the pause menu to see the actual resolution and anti-aliasing mode. These presets apply automatically.
@@ -40,14 +54,14 @@ Edit `source.html`, `style.css` and the scripts under `src/`. Run `python -m htt
 WASD/arrows move, mouse looks, Space jumps (or rises when swimming), Shift sprints, Escape pauses, H toggles HUD, R returns to origin. Change the integer seed or graphics preset in the pause menu. Choose a living day cycle or a fixed time of day. No account or network access is required.
 
 ## World
-52 climate/geology/elevation-dependent biomes. The generator combines continental uplift, warped ridge fields, coastal landforms, dune waves, sediment terraces, karst terrain, volcanic relief, inland basins and approximate river channels. Local water surfaces support elevated lakes, shallow banks, underwater vegetation and cold-region ice. Procedural asset library: 53 original meshes, including giant redwoods, birch, aspen, willow, juniper, cypress, ferns, lavender, coral, kelp, sandstone arches, basalt formations, hoodoos, crystal spires and driftwood. Placement uses deterministic jittered grids, regional clusters, slope filtering, variable scales and tint; landmarks recur at sparse seeded coordinates. Models are generated, not imported. Climate-driven cloud cover, wind, mist, rain and snowfall, day/night light, stars and conditional aurora effects are shader-driven. The terrain is a heightfield, not a geological simulation; caves/overhangs are not generated as traversable underground networks. Rivers are approximate contour channels, not a physically simulated drainage system. The world streams without a fixed playable boundary, but very distant coordinates eventually encounter floating-point precision limitations. Water uses stylized procedural reflections, not ray tracing.
+52 climate/geology/elevation-dependent biomes. The generator combines continental uplift, warped ridge fields, coastal landforms, dune waves, sediment terraces, karst terrain, volcanic relief, inland basins and approximate river channels. Local water surfaces support elevated lakes, shallow banks, underwater vegetation and cold-region ice. Procedural asset library: 53 original meshes, including giant redwoods, birch, aspen, willow, juniper, cypress, ferns, lavender, coral, kelp, sandstone arches, basalt formations, hoodoos, crystal spires and driftwood. Placement uses deterministic jittered grids, regional clusters, slope filtering, variable scales and tint; landmarks recur at sparse seeded coordinates. Models are generated, not imported. Climate-driven cloud cover, wind, mist and snowfall, day/night light, stars and conditional aurora effects are shader-driven. The terrain is a heightfield, not a geological simulation; caves/overhangs are not generated as traversable underground networks. Rivers are approximate contour channels, not a physically simulated drainage system. The world streams without a fixed playable boundary, but very distant coordinates eventually encounter floating-point precision limitations. Water uses stylized procedural reflections, not ray tracing.
 
 ## Performance
-Custom WebGL 2, shared geometry and instanced draw calls, up to three terrain workers, transferable buffers, chunk disposal, three terrain detail levels, deterministic thinning of distant vegetation, distance/direction culling, bounded streaming radius, GPU wind and precipitation. Start with Balanced. High extends terrain radius to six 128 m regions; display resolution and shadows also increase. GPU/VRAM allocation depends on scene and browser; no RTX 4060 FPS guarantee. The source remains dependency-free.
+Custom WebGL 2, shared geometry and instanced draw calls, up to three terrain workers, transferable buffers, chunk disposal, three terrain detail levels, deterministic thinning of distant vegetation, distance/direction culling, bounded streaming radius, GPU wind and snowfall. Start with Balanced. High extends terrain radius to six 128 m regions; display resolution and shadows also increase. GPU/VRAM allocation depends on scene and browser; no RTX 4060 FPS guarantee. The source remains dependency-free.
 
 ## Verification
 
-Run `node tests/rendering.cjs` to check resolution limits, sample selection, frustum tests and packed instance data. Run `node tests/meadow.cjs` to check seed replay, chunk seams, biome coverage masks and all 53 mesh buffers. In the browser, `verdantStats().meadow` reports cached tiles, tufts submitted in the latest frame and the size of the grass instance buffers in bytes. The `resolution`, `renderScale` and `antiAliasing` fields show the active render settings. `renderScale` is the drawing buffer width divided by physical viewport width. Geometry counters exclude framebuffers, textures, driver allocations and browser overhead.
+Run `node tests/rendering.cjs` to check resolution limits, sample selection, frustum tests and packed instance data. Run `node tests/meadow.cjs` to check seed replay, chunk seams, biome coverage masks, terrain anchors, height texture packing, weather channels and all 53 mesh buffers. In the browser, `verdantStats().meadow` reports cached tiles, tufts submitted in the latest frame and the size of the grass instance buffers in bytes. The `resolution`, `renderScale` and `antiAliasing` fields show the active render settings. `renderScale` is the drawing buffer width divided by physical viewport width. Geometry counters exclude framebuffers, textures, driver allocations and browser overhead.
 
 ## 2.1 — Living details
 Five biome-aware mesh types (lupins, cattails, fungal logs, moss-covered stones, ice clusters), three GPU-animated wildlife populations (birds, butterflies, fireflies), directional sun glows through broken clouds, and rain-darkened terrain with wet highlights. 49 mesh types; the original 52 biomes remain. Wildlife is decorative and bounded by the nearby cell grid.

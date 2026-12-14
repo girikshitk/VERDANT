@@ -18,18 +18,19 @@ const meadow=createMeadow(gl,W);
 const meshBuffers=Geometry.library().map(a=>{let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);let packed=W.packTerrain(a);gl.bufferData(gl.ARRAY_BUFFER,packed,gl.STATIC_DRAW);return {b,radius:meshRadius(a),count:a.length/9,bytes:packed.byteLength}}),emptyVAO=gl.createVertexArray();
 const aa=createAntialias(gl,optionalProgram,emptyVAO);
 function attrs(b,water=false){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,water?24:20,0);gl.enableVertexAttribArray(2);if(water){gl.vertexAttribPointer(2,3,gl.FLOAT,false,24,12);}else{gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.BYTE,true,20,12);gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,20,16);}}function mesh(a,indices,water=false){let vao=gl.createVertexArray(),b=gl.createBuffer(),ib=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);attrs(b,water);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);gl.bindVertexArray(null);return {vao,b,ib,count:indices.length,bytes:a.byteLength+indices.byteLength}}
+const groundAtlas=createGroundAtlas(gl);
 const propsRenderer=createPropRenderer(gl,meshBuffers,attrs);
 const cameraFrustum=makeFrustum(),lightFrustum=makeFrustum();
-function free(m){if(!m)return;gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);if(m.ib)gl.deleteBuffer(m.ib)}function freeChunk(c){free(c.terrain);free(c.water);}
+function free(m){if(!m)return;gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);if(m.ib)gl.deleteBuffer(m.ib)}function freeChunk(c){groundAtlas.remove(c);free(c.terrain);free(c.water);}
 let chunks=new Map(),pending=new Map(),wanted=new Map(),queue=[],workers=[],results=[],lastCenter='',ready=false,failed=false;const key=(x,z)=>x+','+z;
 function workerPool(){let n=Math.max(1,Math.min((navigator.deviceMemory||8)<=4?1:3,(navigator.hardwareConcurrency||4)-1));for(let i=0;i<n;i++){let w=new Worker(window.VERDANT_WORKER_URL||'src/chunk-worker.js');let slot={w,busy:false};w.onmessage=e=>{slot.busy=false;let d=e.data,k=key(d.cx,d.cz);if(d.epoch===epoch){if(wanted.has(k))results.push(d);else pending.delete(k)}pump()};w.onerror=e=>{failed=true;$('status').textContent='Terrain worker error: '+e.message;$('error').hidden=false;$('error').textContent='Terrain generation failed. Start via the supplied local server. '+e.message};workers.push(slot)}}
 function pump(){if(document.hidden)return;for(let s of workers){if(s.busy||results.length+workers.filter(w=>w.busy).length>=5)continue;while(queue.length){let j=queue.shift(),k=key(j.cx,j.cz),want=wanted.get(k);if(want!==j.lod||pending.has(k)||chunks.get(k)?.lod===j.lod)continue;s.busy=true;pending.set(k,j.lod);s.w.postMessage({...j,seed,epoch});break}}}
 let player={x:17,z:75,y:0,vy:0,yaw:1.23,pitch:-.10,ground:false},keys=new Set(),active=false,travel=0,speed=0;function resetPos(){player.x=seed===924?17:22;player.z=75;player.y=Math.max(W.height(player.x,player.z),W.fields(player.x,player.z).water)+1.7;player.vy=0;player.yaw=seed===924?1.23:-.12;player.pitch=seed===924?-.10:-.04;travel=0;lastCenter=''}
 function stream(force=false){let cx=Math.floor(player.x/SIZE),cz=Math.floor(player.z/SIZE),c=key(cx,cz);if(c===lastCenter&&!force)return;lastCenter=c;wanted.clear();queue=[];for(let z=-quality.radius;z<=quality.radius;z++)for(let x=-quality.radius;x<=quality.radius;x++){let d=Math.max(Math.abs(x),Math.abs(z));if(Math.hypot(x,z)>quality.radius+.5)continue;let lod=d<=quality.near?0:d<=quality.mid?1:2,k=key(cx+x,cz+z);wanted.set(k,lod);if(chunks.get(k)?.lod!==lod&&!pending.has(k))queue.push({cx:cx+x,cz:cz+z,lod,priority:x*x+z*z})}queue.sort((a,b)=>a.priority-b.priority);results=results.filter(d=>{let k=key(d.cx,d.cz);if(wanted.has(k))return true;pending.delete(k);return false});for(let [k,ch] of chunks)if(!wanted.has(k)){freeChunk(ch);if(ch.ground)groundRevision++;chunks.delete(k)}pump()}
 let groundRevision=0;
-function upload(){let max=active?1:3,deadline=performance.now()+(active?3:8);while(results.length&&max--&&performance.now()<deadline){let d=results.shift(),k=key(d.cx,d.cz);if(d.epoch!==epoch)continue;pending.delete(k);if(!wanted.has(k))continue;let old=chunks.get(k);if(old)freeChunk(old);let props=d.instances.map((a,i)=>a.length?instanceData(a,i):null).filter(Boolean);let ch={ground:meadow.retain(d),cx:d.cx,cz:d.cz,lod:d.lod,terrain:mesh(d.verts,d.indices),water:d.waterIndices.length?mesh(d.water,d.waterIndices,true):null,props,colliders:d.colliders,hmin:d.hmin,hmax:d.hmax,cascades:d.cascadeCount||0};chunks.set(k,ch);if(ch.ground||old?.ground)groundRevision++;if(d.lod!==wanted.get(k))queue.push({cx:d.cx,cz:d.cz,lod:wanted.get(k),priority:0})}pump();let near=0,cx=Math.floor(player.x/SIZE),cz=Math.floor(player.z/SIZE);for(let z=-1;z<=1;z++)for(let x=-1;x<=1;x++)if(chunks.has(key(cx+x,cz+z)))near++;if(!ready&&near>=9){ready=true;$('start').disabled=false;$('start').textContent='Enter the world  →'}if(!active&&!failed)$('status').textContent=`${chunks.size} / ${wanted.size} regions · ${gl.drawingBufferWidth} × ${gl.drawingBufferHeight} · ${aa.mode()}${warnings.length?' · reduced effects: '+warnings.join(', '):''}`;}
+function upload(){let max=active?1:3,deadline=performance.now()+(active?3:8);while(results.length&&max--&&performance.now()<deadline){let d=results.shift(),k=key(d.cx,d.cz);if(d.epoch!==epoch)continue;pending.delete(k);if(!wanted.has(k))continue;let old=chunks.get(k);if(old)freeChunk(old);let props=d.instances.map((a,i)=>a.length?instanceData(a,i):null).filter(Boolean);groundAtlas.upload(d);let ch={ground:meadow.retain(d),cx:d.cx,cz:d.cz,lod:d.lod,terrain:mesh(d.verts,d.indices),water:d.waterIndices.length?mesh(d.water,d.waterIndices,true):null,props,colliders:d.colliders,hmin:d.hmin,hmax:d.hmax,cascades:d.cascadeCount||0};chunks.set(k,ch);if(ch.ground||old?.ground)groundRevision++;if(d.lod!==wanted.get(k))queue.push({cx:d.cx,cz:d.cz,lod:wanted.get(k),priority:0})}pump();let near=0,cx=Math.floor(player.x/SIZE),cz=Math.floor(player.z/SIZE);for(let z=-1;z<=1;z++)for(let x=-1;x<=1;x++)if(chunks.has(key(cx+x,cz+z)))near++;if(!ready&&near>=9){ready=true;$('start').disabled=false;$('start').textContent='Enter the world  →'}if(!active&&!failed)$('status').textContent=`${chunks.size} / ${wanted.size} regions · ${gl.drawingBufferWidth} × ${gl.drawingBufferHeight} · ${aa.mode()}${warnings.length?' · reduced effects: '+warnings.join(', '):''}`;}
 function restart(){meadow.clear();seed=(Number($('seed').value)||0)|0;W.setSeed(seed);epoch++;for(let c of chunks.values())freeChunk(c);chunks.clear();pending.clear();results=[];queue=[];ready=false;$('start').disabled=true;$('start').textContent='Generating landscape…';resetPos();stream(true)}
-let shadow={size:0,tex:null,fbo:null};function setupShadow(size){size=progs.shadow?Math.min(size,gl.getParameter(gl.MAX_TEXTURE_SIZE)||1024):0;shadowFrame=-100;if(shadow.tex)gl.deleteTexture(shadow.tex);if(shadow.fbo)gl.deleteFramebuffer(shadow.fbo);let tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT16,size||1,size||1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_SHORT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
+let shadow={size:0,tex:null,fbo:null};function setupShadow(size){size=progs.shadow?Math.min(size,gl.getParameter(gl.MAX_TEXTURE_SIZE)||1024):0;shadowFrame=-100;if(shadow.tex)gl.deleteTexture(shadow.tex);if(shadow.fbo)gl.deleteFramebuffer(shadow.fbo);let tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,size||1,size||1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
 let fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);let ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);shadow={size:ok?size:0,tex,fbo}}
 function resize(){
@@ -49,24 +50,29 @@ let dragLook=false,dragging=false;function enableDrag(){dragLook=true;if(active)
 function collision(x,z,feet){let cx=Math.floor(x/SIZE),cz=Math.floor(z/SIZE);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){let c=chunks.get(key(cx+i,cz+j));if(!c)continue;let a=c.colliders;for(let k=0;k<a.length;k+=5){if(feet<a[k+3]+a[k+4]&&feet+1.65>a[k+3]&&Math.hypot(x-a[k],z-a[k+1])<a[k+2]+.25)return true}}return false}
 function movement(dt){if(!active)return;let dx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),dz=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0),l=Math.hypot(dx,dz)||1,local=W.fields(player.x,player.z),swim=local.water-local.h>1.35&&local.temp>.20,run=keys.has('ShiftLeft')||keys.has('ShiftRight'),target=(dx||dz)?swim?3.8:run?9:5:0;speed+=(target-speed)*(1-Math.exp(-dt*10));let s=Math.sin(player.yaw),c=Math.cos(player.yaw),vx=(dx*c-dz*s)/l*speed*dt,vz=(-dx*s-dz*c)/l*speed*dt;let feet=player.y-1.7,oldH=W.height(player.x,player.z);function pass(x,z){let h=W.height(x,z);return h-oldH<Math.max(.52,Math.hypot(vx,vz)*1.25)&&!collision(x,z,feet)}let x0=player.x,z0=player.z;if(pass(player.x+vx,player.z))player.x+=vx;if(pass(player.x,player.z+vz))player.z+=vz;travel+=Math.hypot(player.x-x0,player.z-z0);let next=W.fields(player.x,player.z),ground=next.h+1.7;if(next.temp<.20&&next.water-next.h>.1)ground=Math.max(ground,next.water+1.7);if(swim){ground=Math.max(ground,next.water+.68);if(keys.has('Space'))player.vy=2.2}else if(keys.has('Space')&&player.ground){player.vy=6.5;player.ground=false}player.vy-=dt*(swim?5:18);player.y+=player.vy*dt;if(player.y<=ground){player.y=ground;player.vy=0;player.ground=true}else player.ground=false;stream()}
 function sunState(){let mode=$('timeMode').value;if(mode==='cycle'){if(active)hour=(hour+dtGlobal*24/(Number($('cycleLength').value)||720))%24;}else{let target={dawn:5.65,morning:8,noon:12,sunset:17.48,night:0}[mode];let diff=((target-hour+36)%24)-12;hour=(hour+diff*(1-Math.exp(-dtGlobal*2.0))+24)%24;if(Math.abs(diff)<.002)hour=target;}let a=(hour-6)/24*2*Math.PI,sun=norm([Math.cos(a),Math.sin(a)*.94,-.24]),moon=norm([-Math.cos(a),-Math.sin(a)*.87,.36]);let day=W.S(-.19,.24,sun[1]);return {sun,moon,day}}
-let climate={cloud:.3,rain:0,snow:0,wind:.35,fog:0},dtGlobal=0,frame=0,lightVP=new Float32Array(16),shadowFrame=-100,lastShadowEye=[1e9,0,0],statTime=0,statFrames=0,last=performance.now();
+let climate={cloud:.3,snow:0,wind:.35,fog:0},dtGlobal=0,frame=0,lightVP=new Float32Array(16),shadowFrame=-100,statTime=0,statFrames=0,last=performance.now();
 function visible(c,eye,f){let x=c.cx*SIZE+SIZE/2-eye[0],z=c.cz*SIZE+SIZE/2-eye[2],d=Math.hypot(x,z);return d<200||x*f[0]+z*f[2]>-110&&d<quality.radius*SIZE+140}
 function drawTerrain(m){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0)}
 function drawShadow(eye,sun,day){
  if(!shadow.size||day<.12)return;
- if(frame-shadowFrame<5&&Math.hypot(eye[0]-lastShadowEye[0],eye[2]-lastShadowEye[2])<8)return;
- shadowFrame=frame;lastShadowEye=eye.slice();
- const center=[eye[0],eye[1]-10,eye[2]],le=add(center,mul(sun,180)),lf=mul(sun,-1),lr=norm(cross(lf,[0,1,0])),lu=cross(lr,lf);
- lightVP=matMul(ortho(55,.1,350),view(le,lf,lr,lu));
- // Move the map by whole texels in light space. Small camera translations
- // and head bob would otherwise move the shadow filter across grass tips.
- for(const axis of [12,13]){
-  lightVP[axis]=Math.round(lightVP[axis]*shadow.size*.5)*2/shadow.size;
+ // Render against the same wind phase and light direction as the color pass.
+ shadowFrame=frame;
+ const center=[eye[0],eye[1]-10,eye[2]],lf=mul(sun,-1),lr=norm(cross(lf,[0,1,0])),lu=cross(lr,lf);
+ // Snap camera travel relative to the last shadow center. Snapping the
+ // world origin instead makes the grid jitter as the sun rotates far from spawn.
+ const halfWidth=55,texel=2*halfWidth/shadow.size;
+ const delta=sub(center,shadow.center||center);
+ function residual(axis){
+  const d=dot(axis,delta);
+  return mul(axis,d-Math.round(d/texel)*texel);
  }
+ shadow.center=sub(center,add(residual(lr),residual(lu)));
+ const le=add(shadow.center,mul(sun,180));
+ lightVP=matMul(ortho(halfWidth,.1,350),view(le,lf,lr,lu));
  gl.bindFramebuffer(gl.FRAMEBUFFER,shadow.fbo);gl.viewport(0,0,shadow.size,shadow.size);
  gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
  const p=progs.shadow;
- p.use();p.u('vp',lightVP);p.u('lightVP',lightVP);p.u('time',time);p.u('wind',0);
+ p.use();p.i('groundGrid',4);p.u('vp',lightVP);p.u('lightVP',lightVP);p.u('time',time);p.u('wind',0);
  lightFrustum.update(lightVP);
  const casters=[];
  p.i('instanced',0);
@@ -113,25 +119,24 @@ function buildAudio(){
  if(audio||audioFailed)return;
  let C=window.AudioContext||window.webkitAudioContext;if(!C){audioFailed=true;return;}
  try{let ctx=new C(),master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);let tracks=[],rate=16000,seconds=8,len=rate*seconds;
- for(let kind=0;kind<6;kind++){let b=ctx.createBuffer(1,len,rate),a=b.getChannelData(0),state=(0x6ac71+kind*84329)|0,lo=0,slow=0,phase=0;
+ for(let kind=0;kind<5;kind++){let b=ctx.createBuffer(1,len,rate),a=b.getChannelData(0),state=(0x6ac71+kind*84329)|0,lo=0,slow=0,phase=0;
  for(let i=0;i<len;i++){let t=i/rate;state=(Math.imul(state,1664525)+1013904223)|0;let white=(state>>>0)/2147483648-1;lo+=.045*(white-lo);slow+=.004*(white-slow);let sample=0;
  if(kind===0){sample=(lo*.9+slow*2.3)*(.65+.30*Math.sin(t*Math.PI*.5)+.05*Math.sin(t*2.1));}
  if(kind===1){let wave=.42+.58*(.5+.5*Math.sin(t*Math.PI*.5-1));sample=(lo*.8+white*.075+slow*2)*wave;}
  if(kind===2){let q=(t+.13)%2.4;let chirp=q% .21;let env=(q<.85?1:0)*Math.sin(Math.PI*Math.min(1,chirp/.21))**2;phase+=2*Math.PI*(2100+570*Math.sin(q*7)+300*Math.sin(chirp*33))/rate;sample=Math.sin(phase)*env*.13;}
  if(kind===3){let env=.5+.5*Math.sin(t*Math.PI*2*2.5);sample=(Math.sin(t*2*Math.PI*1430)+.38*Math.sin(t*2*Math.PI*1930))*env*.045+white*.008;}
  if(kind===4){let q=(t+.07)% .43;let env=Math.sin(Math.PI*Math.min(1,q/.16))**2*(q<.16?1:0);sample=(Math.sin(t*2*Math.PI*2810)+.3*Math.sin(t*2*Math.PI*3270))*env*.10;}
- if(kind===5){sample=white*.13+(white-lo)*.065+lo*.22;}
  let edge=Math.min(1,t/.07,(seconds-t)/.07);a[i]=sample*Math.max(0,edge);
- }let source=ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();source.buffer=b;source.loop=true;gain.gain.value=0;filter.type=kind===2||kind===3||kind===4?'highpass':'lowpass';filter.frequency.value=[520,980,1250,750,1600,4900][kind];source.connect(filter);filter.connect(gain);gain.connect(master);source.start(0,kind*.53);tracks.push({source,gain,filter});}
+ }let source=ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();source.buffer=b;source.loop=true;gain.gain.value=0;filter.type=kind===2||kind===3||kind===4?'highpass':'lowpass';filter.frequency.value=[520,980,1250,750,1600][kind];source.connect(filter);filter.connect(gain);gain.connect(master);source.start(0,kind*.53);tracks.push({source,gain,filter});}
  audio={ctx,master,tracks,bytes:len*4*tracks.length};}
  catch(e){audioFailed=true;console.warn('Ambient audio unavailable',e);}
 }
 function startAmbience(){buildAudio();if(audio)audio.ctx.resume().catch(()=>{});}
 function quietAmbience(){if(audio){let t=audio.ctx.currentTime;audio.master.gain.cancelScheduledValues(t);audio.master.gain.setTargetAtTime(0,t,.12);}}
 function updateAmbience(air,day){if(!audio||time-lastAudio<.22)return;lastAudio=time;let {ctx,master,tracks}=audio,t=ctx.currentTime,volume=Number($('ambience').value)/100;
- let s=air.sound,wet=climate.rain,targets=[s[0]*(.42+.58*climate.wind),s[1]*(.78+.22*climate.wind),s[2]*day*(1-wet*.8),s[3]*day*(1-wet*.65),s[4]*(1-day)*(1-wet*.7),wet*.85];
+ let s=air.sound,targets=[s[0]*(.42+.58*climate.wind),s[1]*(.78+.22*climate.wind),s[2]*day,s[3]*day,s[4]*(1-day)];
  master.gain.setTargetAtTime(active&&!document.hidden?volume*.85:0,t,.25);for(let i=0;i<tracks.length;i++)tracks[i].gain.gain.setTargetAtTime(W.clamp(targets[i]),t,.6);
- tracks[0].filter.frequency.setTargetAtTime(240+climate.wind*820,t,.5);tracks[5].filter.frequency.setTargetAtTime(1700+wet*3600,t,.5);
+ tracks[0].filter.frequency.setTargetAtTime(240+climate.wind*820,t,.5);
 }
 
 let air=W.atmosphere(player.x,player.z),airTarget=air,lastAir=-10;
@@ -153,13 +158,13 @@ function render(){
  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
  let p=progs.sky;p.use();setAir(p,moon,eye,day);p.u('right',r);p.u('up',u);p.u('forward',f);p.u('aspect',aspect);p.u('tanFov',Math.tan(fov/2));
  p.u('eye',eye);p.u('sun',sun);p.u('time',time);p.u('day',day);
- p.u('cloudiness',climate.cloud);p.u('precip',Math.max(climate.rain,climate.snow));
+ p.u('cloudiness',climate.cloud);p.u('snow',climate.snow);
  gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);let visibleChunks=[...chunks.values()].filter(c=>visible(c,eye,f));
- p=progs.world;p.use();setAir(p,moon,eye,day);p.u('vp',vp);p.u('lightVP',lightVP);
+ p=progs.world;p.use();p.i('groundGrid',4);setAir(p,moon,eye,day);p.u('vp',vp);p.u('lightVP',lightVP);
  p.u('eye',eye);p.u('sun',sun);p.u('day',day);p.u('time',time);p.u('fogDist',fog);p.u('focalPixels',gl.drawingBufferHeight/(2*Math.tan(fov/2)));
- p.u('cloudiness',climate.cloud);p.u('precip',Math.max(climate.rain,climate.snow));
- p.i('shadowOn',shadow.size&&day>.12&&shadowFrame>=0?1:0);
+ p.u('cloudiness',climate.cloud);
+ p.i('shadowOn',shadow.size&&day>.12&&shadowFrame===frame?1:0);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);p.i('shadowTex',0);
  meadow.prepare(p,chunks,eye,quality.grass,groundRevision);
  p.i('instanced',0);p.u('wind',0);for(let c of visibleChunks)drawTerrain(c.terrain);
@@ -168,16 +173,16 @@ function render(){
  meadow.draw(p,eye,cameraFrustum,quality.grass,climate.wind);
  p=progs.water;p.use();setAir(p,moon,eye,day);p.u('vp',vp);
  p.u('eye',eye);p.u('sun',sun);p.u('day',day);p.u('time',time);p.u('fogDist',fog);
- p.u('cloudiness',climate.cloud);p.u('precip',Math.max(climate.rain,climate.snow));
+ p.u('cloudiness',climate.cloud);
  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);
  for(let c of visibleChunks.slice().sort((a,b)=>Math.hypot(b.cx*SIZE+64-eye[0],b.cz*SIZE+64-eye[2])-Math.hypot(a.cx*SIZE+64-eye[0],a.cz*SIZE+64-eye[2])))if(c.water)drawTerrain(c.water);
  gl.depthMask(true);gl.disable(gl.BLEND);drawWildlife(vp,eye,day,fov);
- if(progs.weather&&climate.rain+climate.snow>.025){gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);p=progs.weather;p.use();p.u('time',time);p.u('rain',climate.rain);p.u('snow',climate.snow);p.u('aspect',aspect);
+ if(progs.weather&&climate.snow>.025){gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);p=progs.weather;p.use();p.u('time',time);p.u('snow',climate.snow);p.u('aspect',aspect);
  gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.BLEND)
  }
  aa.finish();gl.bindVertexArray(null);
 }
-function hud(){let f=W.fields(player.x,player.z),b=W.biome(f,player.x,player.z);$('biome').textContent=W.biomes[b][0];$('coords').textContent=`${Math.round(player.x)} E  /  ${Math.round(-player.z)} N  ·  ${Math.round(f.h)} m elevation · ${climate.snow>.14?'Snow':climate.rain>.14?'Rain':climate.cloud>.55?'Cloudy':'Fair'} · ${air.name}`;$('distance').textContent=travel<1000?`${Math.round(travel)} m`:`${(travel/1000).toFixed(2)} km`;let deg=(((-player.yaw*180/Math.PI)%360)+360)%360;$('heading').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+'  '+Math.round(deg)+'°';$('clock').textContent=String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour%1*60)).padStart(2,'0')}
+function hud(){let f=W.fields(player.x,player.z),b=W.biome(f,player.x,player.z);$('biome').textContent=W.biomes[b][0];$('coords').textContent=`${Math.round(player.x)} E  /  ${Math.round(-player.z)} N  ·  ${Math.round(f.h)} m elevation · ${climate.snow>.14?'Snow':climate.cloud>.55?'Cloudy':'Fair'} · ${air.name}`;$('distance').textContent=travel<1000?`${Math.round(travel)} m`:`${(travel/1000).toFixed(2)} km`;let deg=(((-player.yaw*180/Math.PI)%360)+360)%360;$('heading').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+'  '+Math.round(deg)+'°';$('clock').textContent=String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour%1*60)).padStart(2,'0')}
 let raf=0;function tick(now){raf=0;if(document.hidden)return;let elapsed=now-last;if(!active&&ready&&elapsed<32){raf=requestAnimationFrame(tick);return}let dt=Math.min(.05,elapsed/1000);last=now;dtGlobal=dt;time+=dt;frame++;upload();movement(dt);render();statFrames++;if(now-statTime>1000){$('fps').textContent=`${Math.round(statFrames*1000/(now-statTime))} FPS · ${chunks.size} regions`;statTime=now;statFrames=0;hud()}raf=requestAnimationFrame(tick)}document.addEventListener('visibilitychange',()=>{if(document.hidden){if(audio)audio.ctx.suspend().catch(()=>{});if(raf)cancelAnimationFrame(raf);raf=0;if(active)pause();}else{last=performance.now();statTime=last;statFrames=0;pump();if(!raf)raf=requestAnimationFrame(tick);}});
 window.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$('error').hidden=false;$('error').textContent='The graphics context was lost. Reload the page or use a lower graphics preset.'});workerPool();W.setSeed(seed);resetPos();resize();setupShadow(quality.shadow);stream(true);raf=requestAnimationFrame(tick);
 // Read-only debug stats for testing, no game state changes.

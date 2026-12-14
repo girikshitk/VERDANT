@@ -55,7 +55,7 @@ function createPropRenderer(gl,models,attrs){
   const small=(type>=11&&type<=14)||(type>=24&&type<=32)||type===44||type===45;
   const tree=type<9||(type>=16&&type<=23)||type===49;
   const casts=type<11||(type>=16&&type<=23)||(type>=33&&!small&&type!==52);
-  const g={vao,buffer,count,small,casts,wind:small?.34:tree?.10:0,
+  const g={vao,buffer,count,small,casts,footing:footingFor(Geometry.names[type],tree),wind:small?.34:tree?.10:0,
            words:new Uint32Array(320),used:0,bytes:0};
   groups.push(g);
   return g;
@@ -102,6 +102,7 @@ function createPropRenderer(gl,models,attrs){
    g.bytes=g.used*4;
    p.u('wind',wind*g.wind);
    p.u('plantRange',g.small?range:0);
+   p.u('footing',g.footing);
    gl.drawArraysInstanced(gl.TRIANGLES,0,g.count,g.used/5);
    total+=g.used/5;
   }
@@ -112,4 +113,47 @@ function createPropRenderer(gl,models,attrs){
    bufferBytes:groups.reduce((s,g)=>s+g.bytes,0)};
  }
  return {draw,stats};
+}
+
+// A 16x16 ring covers the largest active neighbourhood (13x13). Each tile
+// stores its grid resolution followed by exactly the mesh heights, no skirts.
+// Fetching adjacent tiles lets wide foundations straddle chunk/LOD boundaries.
+function createGroundAtlas(gl){
+ const stride=50,side=16,staging=new Float32Array(stride*stride);
+ const texture=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE4);
+ gl.bindTexture(gl.TEXTURE_2D,texture);
+ gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,side*stride,side*stride);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.activeTexture(gl.TEXTURE0);
+ function write(c,n){
+  staging[0]=n;
+  gl.activeTexture(gl.TEXTURE4);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,(c.cx&15)*stride,(c.cz&15)*stride,
+   n?stride:1,n?n+2:1,gl.RED,gl.FLOAT,staging);
+  gl.activeTexture(gl.TEXTURE0);
+ }
+ function upload(d){
+  const src=new Float32Array(d.verts.buffer,d.verts.byteOffset,d.verts.byteLength/4);
+  const n=d.cells;
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)
+   staging[(j+1)*stride+i]=src[(j*(n+1)+i)*5+1];
+  write(d,n);
+ }
+ return {upload,remove:c=>write(c,0)};
+}
+
+// Local height of the conforming base, downhill lean, and burial depth.
+// Trunks stay upright above the root flare. Flat debris follows the entire slope.
+function footingFor(name,tree){
+ if(name==='lily')return [0,0,0];
+ if(tree)return [1.2,0,.09];
+ if(name==='arch')return [3.8,0,.38];
+ if(['basalt','karst','hoodoo','ice','crystalspire','stalagmite','termite','icecluster'].includes(name))
+  return [1.6,.12,.19];
+ if(['driftwood','fallenlog','fungalwood'].includes(name))return [6,0,.14];
+ if(['rock','mossstone','boulder','balancedrock'].includes(name))return [1.7,.35,.1];
+ if(['moss','shellbank'].includes(name))return [2,0,.025];
+ return [.55,.42,.035];
 }
