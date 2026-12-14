@@ -187,7 +187,7 @@ function createMeadow(gl, W) {
   for(let i=0;i<49*49;i++){
    samples[4*i]=view.getFloat32(i*20+4,true);
    samples[4*i+1]=d.verts[i*20+19]/255;
-   samples[4*i+2]=d.verts[i*20+15]/127;
+   samples[4*i+2]=Math.max(0,view.getInt8(i*20+15)/127);
    samples[4*i+3]=W.S(-25,23,d.verts[i*20+16]-d.verts[i*20+17]);
   }
   return {samples,stamps:d.stamps,bytes:samples.byteLength+d.stamps.byteLength};

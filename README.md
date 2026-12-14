@@ -2,6 +2,20 @@
 
 [Explore VERDANT](https://girikshitk.github.io/VERDANT/) in a WebGL 2 browser, or download and open `index.html` to play offline. The landscape, plants, weather and sound are generated locally.
 
+## 3.0 — Kelp Coast
+
+[Start on the beach](https://girikshitk.github.io/VERDANT/?coast) · [Watch a dive](docs/coast-3.0.mp4)
+
+Walk straight into the sea with **W**. The explorer slows in the shallows and starts swimming when the water gets deep enough. Hold **Q** to dive, release to float up, or hold **Space** to rise faster. Try **V** for a first-person view of the reef. **R** returns you to the beach when you use the coast link with seed 924. The regular link keeps the original inland start.
+
+![The trail scout diving with a school of fish and a ray off Kelp Coast](docs/reef-3.0.webp)
+
+The swimmer and camera sample the animated triangles beneath them. A damped buoyancy model follows the waves, limits upward speed and keeps the swimmer above the seabed. Ice supports walking and jumping. The water uses procedural waves and sky reflections, with foam, splash droplets and expanding wakes. Underwater, moving light patterns sweep across the sand, bubbles rise and the outdoor sounds fade.
+
+Fish circle in schools above swaying kelp, while rays glide in deeper coastal water. Warm reefs grow branching corals and tube sponges. A depth check across each orbit keeps schools out of dry, shallow and frozen terrain. The renderer reuses two animal meshes and limits schools to a 22 m viewing radius. Near water regions keep an extra 49 × 49 grid of water levels and temperatures (about 19 KiB each). Run `node tests/water.cjs` to check movement, wave sampling and habitats. `verdantStats().water` reports swimmer state, camera immersion and the fish and rays submitted for drawing.
+
+The preview uses fixed simulation steps captured in Chromium with software WebGL. It shows the animation at game speed and does not measure real-time GPU performance.
+
 ![Trail scout in the cherry grove on Balanced, seed 924](docs/scout-2.9.webp)
 
 ## 2.9 — Trail scout and landscape update
@@ -105,7 +119,7 @@ The terrain stores grass coverage and growth in two previously unused bytes per 
 Edit `source.html`, `style.css` and the scripts under `src/`. Run `python -m http.server` from the repository root to preview `source.html`. Run `python build.py` to regenerate the self-contained `index.html` for GitHub Pages.
 
 ## Controls
-WASD/arrows move, mouse looks, V switches camera, the wheel zooms in third person, Space jumps (or rises when swimming), Shift sprints, Escape pauses, H toggles HUD, R returns to origin. Change the integer seed or graphics preset in the pause menu. Choose a living day cycle or a fixed time of day. No account or network access is required.
+WASD/arrows move, mouse looks, V switches camera, the wheel zooms in third person, Space jumps or rises, Q dives, Shift sprints, Escape pauses, H toggles HUD, R returns to origin. Change the integer seed or graphics preset in the pause menu. Choose a living day cycle or a fixed time of day. No account or network access is required.
 
 ## World
 52 climate/geology/elevation-dependent biomes. The generator combines continental uplift, warped ridge fields, coastal landforms, dune waves, sediment terraces, karst terrain, volcanic relief, inland basins and approximate river channels. Local water surfaces support elevated lakes, shallow banks, underwater vegetation and cold-region ice. Procedural asset library: 53 original meshes, including giant redwoods, birch, aspen, willow, juniper, cypress, ferns, lavender, coral, kelp, sandstone arches, basalt formations, hoodoos, crystal spires and driftwood. Placement uses deterministic jittered grids, regional clusters, slope filtering, variable scales and tint; landmarks recur at sparse seeded coordinates. Models are generated, not imported. Climate-driven cloud cover, wind, mist and snowfall, day/night light, stars and conditional aurora effects are shader-driven. The terrain is a heightfield, not a geological simulation; caves/overhangs are not generated as traversable underground networks. Rivers are approximate contour channels, not a physically simulated drainage system. The world streams without a fixed playable boundary, but very distant coordinates eventually encounter floating-point precision limitations. Water uses stylized procedural reflections, not ray tracing.

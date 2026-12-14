@@ -126,7 +126,48 @@ function wildflowers(){
 function grass(type){if(type==='flower')return wildflowers();let m=new Mesh(),col=type==='reeds'?rgb('#a4a766'):rgb('#a3bb65');for(let i=0;i<(type==='reeds'?5:6);i++){let a=i*2.399,r=.1+(i%3)*.09,x=Math.cos(a)*r,z=Math.sin(a)*r,h=(type==='reeds'?1.1:.43)*(.65+(i%4)*.16),w=type==='reeds'?.035:.045;let p=[x,0,z],q=[x+Math.cos(a)*h*.4,h,z+Math.sin(a)*h*.4],s=[Math.sin(a)*w,0,-Math.cos(a)*w];m.tri(p.map((v,k)=>v+s[k]),p.map((v,k)=>v-s[k]),q,col,.85+(i%3)*.09); }return m.finish()}
 function rock(){let m=new Mesh();m.blob([0,.35,0],[.85,.63,.7],rgb('#9b9c90'),7,7,3);return m.finish()}function shrub(){let m=new Mesh();for(let i=0;i<4;i++){let a=i*2.4;m.blob([Math.cos(a)*.35,.35+(i%2)*.16,Math.sin(a)*.35],[.5,.48,.5],rgb('#729c57'),i,6,3)}return m.finish()}function mushroom(){let m=new Mesh();m.tube([0,0,0],[0,.3,0],.07,.06,rgb('#e2cc9f'),6);m.blob([0,.32,0],[.23,.12,.23],rgb('#c96d43'),2,8,3);return m.finish()}function crystal(){let m=new Mesh();for(let j=0;j<4;j++){let a=j*2.4,p=[Math.cos(a)*.22,0,Math.sin(a)*.22],q=[p[0]*1.8,.5+(j%3)*.3,p[2]*1.8];m.tube(p,q,.12,.06,rgb('#7fb6b8'),5);m.tube(q,[q[0],q[1]+.22,q[2]],.06,0,rgb('#afdadd'),5)}return m.finish()}
 // Regional landmark and ecosystem meshes. Dimensions are in metres; base at ground.
-function extra(name,coarse=false){if(name==="fern")return fern();let m=new Mesh(coarse),r=rgb;const tube=(a,b,w,v,c,n=7)=>m.tube(a,b,w,v,r(c),n),blob=(p,s,c,seed=0,n=8,k=4)=>m.blob(p,s,r(c),seed,n,k);
+function reefPlant(coral){
+ const m=new Mesh();
+ if(coral){
+  // Antler tips and lavender tube sponges grow from a single rock.
+  m.blob([0,.035,0],[.57,.24,.45],rgb('#48556c'),17,7,3);
+  for(let i=-2;i<=2;i++){
+   const h=1.09-.096*i*i+.12*Math.sin(i*4),x=i*.31,z=.14*Math.sin(i*2);
+   const joint=[x*.83,h*.61,z],tip=[x,h,z+.05];
+   m.tube([x*.22,.09,0],joint,.105,.07,rgb('#c83f56'),5);
+   m.tube(joint,tip,.076,.042,rgb('#ff7054'),5);
+   for(let side of [-1,1]){
+    const b=[x+side*.132,h-.055,z+side*.09];
+    m.tube(joint,b,.052,.044,rgb('#ff8252'),4);
+    m.tube(b,[b[0]+side*.024,h+.1,b[2]],.046,.019,rgb('#ffce80'),4);
+   }
+   m.tube(tip,[x,h+.17,z],.045,.022,rgb('#ffe29c'),4);
+  }
+  for(let i=0;i<4;i++){
+   const x=.18*i-.36,y=.28+i%3*.102;
+   m.tube([x,.01,.22],[x*1.23,y,.37],.054,.11,rgb('#ab74bf'),6);
+   m.tube([x*1.23,y,.37],[x*1.23,y+.005,.37],.08,.079,rgb('#482755'),6);
+  }
+ }else{
+  const colors=['#09535a','#138271','#31965f','#74bb5e','#b9dc66'].map(rgb);
+  for(let i=0;i<11;i++){
+   const a=i*2.4,h=1.77-.095*i,reach=.24+i*.064;
+   let l=[0,-.065,0],r=l;
+   for(let j=1;j<=5;j++){
+    const t=j/5,u=a+.52*Math.sin(t*5+i),w=.117*Math.sin(t*PI*.98);
+    const x=Math.cos(a)*reach*t,z=Math.sin(a)*reach*t,y=h*t+.08*Math.sin(5*t);
+    const left=[x-w*Math.sin(u),y,z+w*Math.cos(u)],right=[2*x-left[0],y,2*z-left[2]];
+    if(j===1)m.tri(l,left,right,colors[0]);
+    else m.quad(l,left,right,r,colors[j-1],.84+.09*(i%3));
+    l=left;r=right;
+   }
+  }
+ }
+ return m.finish();
+}
+function extra(name,coarse=false){
+ if(name==='coral'||name==='kelp')return reefPlant(name==='coral');
+ if(name==="fern")return fern();let m=new Mesh(coarse),r=rgb;const tube=(a,b,w,v,c,n=7)=>m.tube(a,b,w,v,r(c),n),blob=(p,s,c,seed=0,n=8,k=4)=>m.blob(p,s,r(c),seed,n,k);
 
 
 if(['windpine','balancedrock','shelfgrove','shellbank'].includes(name)){
@@ -145,7 +186,7 @@ if(['lupin','cattail','fungalwood','mossstone','icecluster'].includes(name)){
  return m.finish();
 }
 if(name==='redwood'||name==='birch'||name==='aspen'||name==='willow'||name==='juniper'||name==='joshua'||name==='cypress'||name==='deadwood'){let giant=name==='redwood',h=giant?19:name==='cypress'?9:name==='joshua'?4:name==='juniper'?3.6:7,wide=giant?.9:name==='birch'?.19:.33,bc=name==='birch'||name==='aspen'?'#d4d2bd':giant?'#87583d':'#79644c',lc=name==='aspen'?'#d6b852':name==='birch'?'#a3bb64':name==='willow'?'#7da65b':name==='joshua'?'#9caa61':name==='cypress'?'#497c62':'#567d4c';tube([0,0,0],[.18,h,0],wide,.055,bc,giant?10:7);for(let j=0;j<(giant?10:6);j++){let a=j*2.399,yy=h*(.45+j/(giant?17:11)),d=(giant?3.1:name==='willow'?2.5:1.4)*(1-j/(giant?15:10)),p=[Math.cos(a)*d,yy+.7,Math.sin(a)*d];tube([0,yy-.65,0],p,wide*.45,.025,bc,5);if(name!=='deadwood'){blob(p,[d*.85,giant?1.9:name==='cypress'?1.65:.9,d*.73],lc,j,7,4);if(name==='willow')for(let k=0;k<4;k++){let q=[p[0]+Math.cos(k*1.6)*.65,p[1]-1.4,p[2]+Math.sin(k*1.6)*.65];tube(p,q,.07,.012,lc,4)}}}if(name!=='deadwood')blob([.18,h,0],[giant?2.3:1.1,giant?2.7:1.5,giant?2.3:1.1],lc,14);if(name==='birch')for(let k=0;k<9;k++)tube([-.08,k*.65+.2,0],[.1,k*.65+.24,0],.20-k*.011,.18-k*.011,'#59574f',6);return m.finish()}
-if(name==='agave'||name==='lavender'||name==='sunflower'||name==='lily'||name==='coral'||name==='kelp'||name==='heather'||name==='moss'){let col={fern:'#6b9f53',agave:'#769b83',lavender:'#a88acb',sunflower:'#ebc04d',lily:'#8fb568',coral:'#e89688',kelp:'#7e9c58',heather:'#ad7fa3',moss:'#83985a'}[name];if(name==='moss'){blob([0,.12,0],[.75,.18,.6],col,5,7,3);return m.finish()}for(let i=0;i<7;i++){let a=i*2.399,dx=Math.cos(a),dz=Math.sin(a),len=.45+(i%3)*.19;if(name==='agave'||name==='kelp'){let prev=[0,.02,0];for(let j=1;j<=5;j++){let t=j/5,p=[dx*len*t,(name==='kelp'?2.2:.65)*Math.sin(t*1.8),dz*len*t],w=(1-t)*.15+.012;let left=[p[0]-dz*w,p[1]-.02,p[2]+dx*w],right=[p[0]+dz*w,p[1]-.02,p[2]-dx*w];m.tri(prev,left,right,r(col),.9+j*.025);prev=p}}else if(name==='lily'){let p=[dx*len,.035,dz*len];for(let k=0;k<7;k++)m.tri(p,[p[0]+Math.cos(k*T/8)*.27,.035,p[2]+Math.sin(k*T/8)*.27],[p[0]+Math.cos((k+1)*T/8)*.27,.035,p[2]+Math.sin((k+1)*T/8)*.27],r(col));if(i%3===0)blob([p[0],.12,p[2]],[.1,.07,.1],'#e8a5bf',i,6,3)}else{let p=[dx*.17,.55+(i%3)*.19,dz*.17];tube([0,0,0],p,.025,.015,name==='coral'?col:'#62844d',5);if(name==='coral'){for(let j=0;j<3;j++)tube(p,[p[0]+Math.cos(j*2.4)*.22,p[1]+.3,p[2]+Math.sin(j*2.4)*.22],.05,.025,col,5)}else{blob(p,[name==='sunflower'?.22:.09,name==='lavender'?.22:.08,name==='sunflower'?.22:.09],col,i,7,3);if(name==='sunflower')blob([p[0],p[1]+.05,p[2]],[.10,.04,.10],'#80633e',i,6,3)}}}return m.finish()}
+if(name==='agave'||name==='lavender'||name==='sunflower'||name==='lily'||name==='heather'||name==='moss'){let col={fern:'#6b9f53',agave:'#769b83',lavender:'#a88acb',sunflower:'#ebc04d',lily:'#8fb568',heather:'#ad7fa3',moss:'#83985a'}[name];if(name==='moss'){blob([0,.12,0],[.75,.18,.6],col,5,7,3);return m.finish()}for(let i=0;i<7;i++){let a=i*2.399,dx=Math.cos(a),dz=Math.sin(a),len=.45+(i%3)*.19;if(name==='agave'){let prev=[0,.02,0];for(let j=1;j<=5;j++){let t=j/5,p=[dx*len*t,.65*Math.sin(t*1.8),dz*len*t],w=(1-t)*.15+.012;let left=[p[0]-dz*w,p[1]-.02,p[2]+dx*w],right=[p[0]+dz*w,p[1]-.02,p[2]-dx*w];m.tri(prev,left,right,r(col),.9+j*.025);prev=p}}else if(name==='lily'){let p=[dx*len,.035,dz*len];for(let k=0;k<7;k++)m.tri(p,[p[0]+Math.cos(k*T/8)*.27,.035,p[2]+Math.sin(k*T/8)*.27],[p[0]+Math.cos((k+1)*T/8)*.27,.035,p[2]+Math.sin((k+1)*T/8)*.27],r(col));if(i%3===0)blob([p[0],.12,p[2]],[.1,.07,.1],'#e8a5bf',i,6,3)}else{let p=[dx*.17,.55+(i%3)*.19,dz*.17];tube([0,0,0],p,.025,.015,'#62844d',5);blob(p,[name==='sunflower'?.22:.09,name==='lavender'?.22:.08,name==='sunflower'?.22:.09],col,i,7,3);if(name==='sunflower')blob([p[0],p[1]+.05,p[2]],[.10,.04,.10],'#80633e',i,6,3)}}return m.finish()}
 if(name==='arch'){let c='#b67f5c';for(let i=0;i<12;i++){let a=i*PI/12,b=(i+1)*PI/12,p=[Math.cos(a)*5,Math.sin(a)*5,0],q=[Math.cos(b)*5,Math.sin(b)*5,0];tube(p,q,1.15+Math.sin(i*1.3)*.25,1.1,c,7)}return m.finish()}
 if(name==='basalt'||name==='karst'||name==='hoodoo'||name==='ice'||name==='boulder'||name==='crystalspire'||name==='driftwood'||name==='fallenlog'||name==='termite'||name==='stalagmite'){let col={basalt:'#5f6064',karst:'#b4b9a6',hoodoo:'#bd7955',ice:'#a9d0dc',boulder:'#969c96',crystalspire:'#7ea9c6',driftwood:'#a28c70',fallenlog:'#74583e',termite:'#b48a57',stalagmite:'#a4a69a'}[name];if(name==='driftwood'||name==='fallenlog'){tube([-1.6,.28,0],[1.9,.40,.15],.32,.23,col,8);for(let j=0;j<3;j++)tube([j-1,.35,.1],[j-1.2,.75,(j%2?1:-1)*.5],.10,.035,col,5);return m.finish()}if(name==='boulder'){blob([0,.8,0],[1.7,1.25,1.45],col,2,9,4);blob([.4,1.3,.2],[1.15,.55,.9],'#8a9a76',4,7,3);return m.finish()}let h=name==='karst'?9:name==='hoodoo'?5.8:name==='ice'?4.5:name==='termite'?1.6:name==='crystalspire'?4:3.7;for(let i=0;i<(name==='hoodoo'?1:5);i++){let a=i*2.399,x=Math.cos(a)*(i?1.1:0),z=Math.sin(a)*(i?1.1:0),hh=h*(i?.35+.12*(i%3):1),w=name==='hoodoo'?.8:name==='termite'?.4:.58;tube([x,0,z],[x+.12,hh*.65,z],w,w*.8,col,name==='basalt'?6:7);tube([x+.12,hh*.65,z],[x+.22,hh,z],w*.8,name==='basalt'?w*.8:.02,col,6);if(name==='hoodoo')blob([x,hh*.85,z],[1.35,.55,1.15],'#a76349',4,8,3)}return m.finish()}
 return m.finish()}

@@ -55,7 +55,7 @@ function createPropRenderer(gl,models,attrs){
   const small=(type>=11&&type<=14)||(type>=24&&type<=32)||type===44||type===45;
   const tree=type<9||(type>=16&&type<=23)||type===49;
   const casts=type<11||(type>=16&&type<=23)||(type>=33&&!small&&type!==52);
-  const g={vao,buffer,count,small,casts,tree,footing:footingFor(Geometry.names[type],tree),wind:small?.34:tree?.10:0,
+  const g={vao,buffer,count,small,casts,tree,aquatic:type>=28&&type<=30?type-27:0,footing:footingFor(Geometry.names[type],tree),wind:small?.34:tree?.10:0,
            words:new Uint32Array(320),used:0,bytes:0};
   groups.push(g);
   return g;
@@ -87,7 +87,7 @@ function createPropRenderer(gl,models,attrs){
     for(let i=0;i<m.words.length;i+=5){
      const x=m.xyz[i],y=m.xyz[i+1],z=m.xyz[i+2];
      const d2=(x-eye[0])**2+(z-eye[2])**2;
-     if(full.small&&d2>=range*range)continue;
+     if(full.small&&(d2>=range*range||full.aquatic>1&&d2>=32*32))continue;
      if(!frustum.intersects(x,y,z,radius))continue;
      const cutoff=full.small?18:full.tree?(shadowPass?34:76):40;
      const batch=d2>cutoff*cutoff?far:shadowPass||d2>42*42?mid:full;
@@ -103,10 +103,10 @@ function createPropRenderer(gl,models,attrs){
    gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);
    gl.bufferData(gl.ARRAY_BUFFER,g.words,gl.STREAM_DRAW,0,g.used);
    g.bytes=g.used*4;
-   p.u('wind',wind*g.wind);
-   p.u('plantRange',g.small?range:0);
+   p.u('wind',g.aquatic?0:wind*g.wind);
+   p.u('plantRange',g.aquatic>1?Math.min(range,32):g.small?range:0);
    p.u('footing',g.footing);
-   p.i('tree',g.tree?1:0);
+   p.i('tree',g.tree?1:0);p.i('aquatic',g.aquatic);
    gl.drawArraysInstanced(gl.TRIANGLES,0,g.count,g.used/5);
    total+=g.used/5;
   }

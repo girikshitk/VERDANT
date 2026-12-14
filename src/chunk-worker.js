@@ -34,8 +34,28 @@ let contacts=[];let batches=Array.from({length:COUNT},()=>[]),colliders=[];funct
  contacts.push(x,z,radius*s,type,h);
 }
 batches[type].push(x,h,z,s,sy,yaw,variation);if(solid.has(type)&&lod===0&&s>.65){let radius=type===16?.9:type===38?1.4:type>=34?.55:type===9?.67:.23;colliders.push(x,z,s*radius,h,sy*(type===16?19:type>=34?3:3.8))}}
-let spacing=5;for(let j=Math.floor(oz/spacing);j<Math.ceil((oz+SIZE)/spacing);j++)for(let i=Math.floor(ox/spacing);i<Math.ceil((ox+SIZE)/spacing);i++){let x=(i+.12+W.hash(i,j,12)*.76)*spacing,z=(j+.12+W.hash(i,j,13)*.76)*spacing;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;if(W.hash(i,j,77)>(lod===0?1:lod===1?.72:.28))continue;let f=W.fields(x,z),b=W.biome(f,x,z),r=W.hash(i,j,11),s=.65+W.hash(i,j,14)*.85,yaw=W.hash(i,j,15)*6.283,tint=.79+W.hash(i,j,17)*.36,sy=s*(.80+W.hash(i,j,29)*.45),dep=f.water-f.h;let types=canopy[b]||[],cluster=.35+W.S(-.35,.35,W.fb(x*.018,z*.018,200,3))*1.35;if(dep>.35){if(lod<2&&dep<9&&r<.14&&b!==50)put(b===42?29:30,x,z,s,yaw,tint,sy,f.h);continue}let slope=(r<(density[b]||0)*cluster||r>.77)?W.normal(x,z,2)[1]:1; /* LOD-independent slope */if(types.length&&r<(density[b]||0)*cluster&&slope>.67){let t=types[Math.floor(W.hash(i,j,19)*types.length)];if(t===16){s*=.9+W.hash(i,j,41)*.6;sy=s*(.9+W.hash(i,j,42)*.25)}put(t,x,z,s,yaw,tint,sy,f.h)}else if(r>.965||slope<.65&&r>.77||[11,18,20,23,32,33,34,37,44,51].includes(b)&&r>.85){let t=({18:36,20:34,32:35,33:36,34:34,37:38,44:39,51:38})[b]||9;put(t,x,z,s*(.5+W.hash(i,j,21)*1.15),yaw,tint,sy,f.h)}else if(lod<2&&r>.89&&types.length)put([7,28,39].includes(b)?41:10,x,z,s*.7,yaw,tint,sy*.7,f.h)}
-if(lod===0){let sp=1.8;for(let j=Math.floor(oz/sp);j<Math.ceil((oz+SIZE)/sp);j++)for(let i=Math.floor(ox/sp);i<Math.ceil((ox+SIZE)/sp);i++){let r=W.hash(i,j,41);if(r>.80)continue;let x=(i+W.hash(i,j,42))*sp,z=(j+W.hash(i,j,43))*sp;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),dep=f.water-f.h;if(dep>.1){if(dep<1.1&&f.water>1&&r<.08&&f.temp>.4)put(28,x,z,.8,W.hash(i,j,45)*6.28,1,.8,f.water);continue}let a=floorPlants[b];if(!a?.length)continue;let chance=.16+W.S(-.25,.35,W.noise(x*.05,z*.05,212))*.60;if(r>chance)continue;let t=a[Math.floor(W.hash(i,j,47)*a.length)],s=.55+W.hash(i,j,44)*.95;put(t,x,z,s,W.hash(i,j,45)*6.28,.82+W.hash(i,j,46)*.29,s,f.h)}}
+let spacing=5;for(let j=Math.floor(oz/spacing);j<Math.ceil((oz+SIZE)/spacing);j++)for(let i=Math.floor(ox/spacing);i<Math.ceil((ox+SIZE)/spacing);i++){let x=(i+.12+W.hash(i,j,12)*.76)*spacing,z=(j+.12+W.hash(i,j,13)*.76)*spacing;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;if(W.hash(i,j,77)>(lod===0?1:lod===1?.72:.28))continue;let f=W.fields(x,z),b=W.biome(f,x,z),r=W.hash(i,j,11),s=.65+W.hash(i,j,14)*.85,yaw=W.hash(i,j,15)*6.283,tint=.79+W.hash(i,j,17)*.36,sy=s*(.80+W.hash(i,j,29)*.45),dep=f.water-f.h;let types=canopy[b]||[],cluster=.35+W.S(-.35,.35,W.fb(x*.018,z*.018,200,3))*1.35;if(dep>.35){
+ if(lod===0&&dep>.55&&dep<16&&f.temp>.24&&r<.38+.24*cluster){
+  const coral=f.water<.2&&f.temp>.45&&W.hash(i,j,301)<(b===42?.72:.37);
+  put(coral?29:30,x,z,s,yaw,tint,Math.min(sy*1.26,dep*(coral?.62:.44)),f.h);
+  // Low outgrowths break up the silhouettes of the larger reef colonies.
+  if(dep>2&&r<.49){
+   const dx=Math.cos(yaw)*s*.77,dz=Math.sin(yaw)*s*.77;
+   for(const sign of [-1,1]){
+    const px=x+dx*sign,pz=z+dz*sign;
+    if(px<ox||px>=ox+SIZE||pz<oz||pz>=oz+SIZE)continue;
+    const size=s*(.44+.16*sign);
+    put(coral&&sign===1?29:30,px,pz,size,yaw+sign,.85+r,size*.83,f.h);
+   }
+  }
+ }
+ continue}let slope=(r<(density[b]||0)*cluster||r>.77)?W.normal(x,z,2)[1]:1; /* LOD-independent slope */if(types.length&&r<(density[b]||0)*cluster&&slope>.67){let t=types[Math.floor(W.hash(i,j,19)*types.length)];if(t===16){s*=.9+W.hash(i,j,41)*.6;sy=s*(.9+W.hash(i,j,42)*.25)}put(t,x,z,s,yaw,tint,sy,f.h)}else if(r>.965||slope<.65&&r>.77||[11,18,20,23,32,33,34,37,44,51].includes(b)&&r>.85){let t=({18:36,20:34,32:35,33:36,34:34,37:38,44:39,51:38})[b]||9;put(t,x,z,s*(.5+W.hash(i,j,21)*1.15),yaw,tint,sy,f.h)}else if(lod<2&&r>.89&&types.length)put([7,28,39].includes(b)?41:10,x,z,s*.7,yaw,tint,sy*.7,f.h)}
+if(lod===0){let sp=1.8;for(let j=Math.floor(oz/sp);j<Math.ceil((oz+SIZE)/sp);j++)for(let i=Math.floor(ox/sp);i<Math.ceil((ox+SIZE)/sp);i++){let r=W.hash(i,j,41);if(r>.80)continue;let x=(i+W.hash(i,j,42))*sp,z=(j+W.hash(i,j,43))*sp;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),dep=f.water-f.h;if(dep>.1){if(dep<1.1&&f.water>1&&r<.08&&f.temp>.4)put(28,x,z,.8,W.hash(i,j,45)*6.28,1,.8,f.water+.035);
+ else if(dep>.42&&dep<14&&r<.23&&f.temp>.24){
+  let size=.22+.37*W.hash(i,j,303);
+  put(30,x,z,size,W.hash(i,j,45)*6.28,.95+r,Math.min(size*.64,dep*.38),f.h);
+ }
+ continue}let a=floorPlants[b];if(!a?.length)continue;let chance=.16+W.S(-.25,.35,W.noise(x*.05,z*.05,212))*.60;if(r>chance)continue;let t=a[Math.floor(W.hash(i,j,47)*a.length)],s=.55+W.hash(i,j,44)*.95;put(t,x,z,s,W.hash(i,j,45)*6.28,.82+W.hash(i,j,46)*.29,s,f.h)}}
 // Landmark positions and scale are deterministic at regional scale, independent of LOD.
 for(let j=Math.floor(oz/80);j<Math.ceil((oz+SIZE)/80);j++)for(let i=Math.floor(ox/80);i<Math.ceil((ox+SIZE)/80);i++){let x=(i+.18+W.hash(i,j,511)*.64)*80,z=(j+.18+W.hash(i,j,512)*.64)*80;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),r=W.hash(i,j,513),a=({2:[40,38],6:[38,41],7:[16,41],11:[37,39],13:[16,35],16:[33,36],17:[33,36],18:[33,36],20:[34,34],23:[38,40],26:[40],28:[16,41],31:[16,35],32:[35,43],33:[33,36],34:[34],36:[37],37:[37,38],41:[33,36],42:[29],44:[39,39],49:[38],51:[38,39]})[b];if(a&&r<.37&&f.water-f.h<.15){let t=a[Math.floor(W.hash(i,j,514)*a.length)],s=.9+W.hash(i,j,515)*1.8;put(t,x,z,s,W.hash(i,j,516)*6.28,.95,s,f.h)}}
 
@@ -99,7 +119,8 @@ for(let k=0;k<fs.length;k++){
  let f=fs[k],x=ox+(k%(N+1))*step,z=oz+Math.floor(k/(N+1))*step,b=W.biome(f,x,z);
  let mask=(cover[b]||0)*W.S(.04,.58,f.h-f.water)*W.S(.69,.94,verts[k*20+13]/127);
  let growth=.54+.52*W.noise(x*.105,z*.105,920)+.25*W.noise(x*.27,z*.27,921);
- verts[k*20+15]=Math.round(127*W.clamp(growth));
+ // Signed normal padding carries seabed depth wherever grass cannot grow.
+ verts[k*20+15]=f.water>f.h?-Math.min(127,Math.ceil((f.water-f.h)*8)):Math.round(127*W.clamp(growth));
  verts[k*20+19]=Math.round(255*mask);
 }
 let skirt=fs.length;
@@ -107,4 +128,8 @@ for(let edge of edges)for(let k of edge){
  verts[skirt*20+15]=verts[k*20+15];verts[skirt*20+19]=verts[k*20+19];skirt++;
 }
 let stamps=new Float32Array(contacts);
-water=packedWater.vertices;self.postMessage({cx,cz,lod,epoch,cells:N,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax,cascadeCount,stamps},[stamps.buffer,verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};
+const hydro=lod===0&&waterIndices.length?new Float32Array(fs.length*2):null;
+if(hydro)for(let i=0;i<fs.length;i++){
+ hydro[i*2]=fs[i].water;hydro[i*2+1]=fs[i].temp;
+}
+water=packedWater.vertices;self.postMessage({cx,cz,lod,epoch,cells:N,hydro,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax,cascadeCount,stamps},[...(hydro?[hydro.buffer]:[]),stamps.buffer,verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};

@@ -250,16 +250,16 @@ const Avatar=(()=>{
    run+=(W.S(5.1,8.5,speed)-run)*ease;
    swim+=((p.swim?1:0)-swim)*ease;
    air+=((!p.ground&&!p.swim?1:0)-air)*(1-exp(-dt*18));
-   phase+=dt*(Math.min(1,speed/3)*(9.9+run*3.75)*(1-swim)+swim*5);
+   phase+=dt*(Math.min(1,speed/3)*(9.9+run*3.75)*(1-swim)+swim*(3.1+1.75*pace));
    const stride=pace*(1-air)*(1-swim),breath=sin(clock*2.16),wave=cos(phase);
-   const bank=wave*stride,lean=.075*stride+.22*run+.73*swim*pace;
+   const bank=wave*stride,lean=.075*stride+.22*run+1.10*swim*pace;
    const idle=1-Math.min(1,pace+air+swim);
-   const bob=.005*breath-.018*idle-stride*(.051+.035*cos(2*phase))-.058*air-.033*run;
+   const bob=.005*breath-.018*idle-stride*(.051+.035*cos(2*phase))-.058*air-.033*run+swim*(.16*pace+.032*sin(phase*2));
    const rest=idle*(.015+.014*sin(clock*1.09));
-   const y=p.y-1.7,hip=.951;
-   bones.hips.set(pivot(rotation(0,facing,0),0,hip,0,p.x,y+bob,p.z));
-   bend('spine','hips',0,1.01,0,-lean*.6,-bank*.10+rest,.026*bank+rest);
-   bend('chest','spine',0,1.26,0,-lean*.4+.012*breath,-bank*.11,.016*bank);
+   const y=p.y-1.7,hip=.951,tilt=.68*swim*pace;
+   bones.hips.set(pivot(rotation(-tilt,facing,0),0,hip,0,p.x,y+bob,p.z));
+   bend('spine','hips',0,1.01,0,-lean*.6+tilt,-bank*.10+rest,.026*bank+rest);
+   bend('chest','spine',0,1.26,0,-lean*.4+.012*breath,-bank*.11+.19*swim*pace*wave,.016*bank);
    bend('neck','chest',0,1.52,0,lean*.4,.046*sin(clock*.91)*(1-pace));
    bend('head','neck',0,1.643,0,lean*.48+.014*breath,-rest+.044*sin(clock*.91)*(1-pace));
    for(const [s,side] of [[-1,'L'],[1,'R']]){
@@ -272,16 +272,17 @@ const Avatar=(()=>{
     const knee=acos(W.clamp((reach*reach-.446**2-.421**2)/(2*.446*.421),-1,1));
     const thigh=atan2(forward,down)+atan2(.421*sin(knee),.446+.421*cos(knee));
     const airborne=air+swim;
-    const thighX=thigh*(1-airborne)+air*(.5+s*.39)+swim*(-.18-.66*pace+.33*cos(step));
-    const shinX=-knee*(1-airborne)-air*(.84-s*.22)-swim*(.52+.27*sin(step));
-    bend('thigh'+side,'hips',x,hip,0,thighX,0,s*(.024+.05*swim));
+    const thighX=thigh*(1-airborne)+air*(.5+s*.39)+swim*(.12-1.22*pace+.24*cos(step+phase));
+    const shinX=-knee*(1-airborne)-air*(.84-s*.22)-swim*(.54-.28*pace+.21*sin(step+phase));
+    bend('thigh'+side,'hips',x,hip,0,thighX+tilt,0,s*(.024+.05*swim));
     bend('shin'+side,'thigh'+side,x,.505,0,shinX);
     bend('foot'+side,'shin'+side,x,.084,0,-thighX-shinX-.48*stride*swing-.54*air-.9*swim,s*.1);
     const armSwing=-s*wave*stride*(.59+.37*run)+s*idle*(.09+.026*sin(clock*1.53));
-    const stroke=swim*(.44+(.24+.84*pace)*cos(step));
+    // Scull at rest, then extend one arm while the other pulls back.
+    const stroke=swim*(.36+.8*pace+(.38+1.12*pace)*cos(step));
     bend('arm'+side,'chest',s*.214,1.453,0,armSwing-.14-.31*run+.23*air+stroke,0,
-     s*(.018+.018*breath+.41*air+swim*(.87+.51*sin(step))));
-    bend('forearm'+side,'arm'+side,s*.269,1.161,.008,.14+.28*stride+.82*run+.4*air+.44*swim);
+     s*(.018+.018*breath+.41*air+swim*(.98-.35*pace+.49*sin(step))));
+    bend('forearm'+side,'arm'+side,s*.269,1.161,.008,.14+.28*stride+.82*run+.4*air+swim*(.48-.34*cos(step)));
     bend('hand'+side,'forearm'+side,s*.301,.89,-.044,.02,0,-s*.08);
    }
   }

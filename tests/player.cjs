@@ -49,7 +49,9 @@ console.log('Passed mesh, joint weights, five animation states, attachment socke
 
 // Reproduce walking downhill on a 15% grade and jumping mid-stride.
 const movement=read('main').split('function movement(dt)')[1].split('function sunState')[0];
-const controls=vm.createContext({W:{fields:()=>({water:-20,h:0,temp:1}),height:()=>0},
+vm.runInContext(read('water'),ctx);
+const controls=vm.createContext({W:ctx.World,time:0,wake:{update(){}},waterMotion:ctx.waterMotion,
+ waterAt:(x,z)=>({floor:z*.15,level:-20,ice:false,depth:0}),
  active:true,player:{x:0,y:1.7,z:0,ground:true,vy:0,yaw:0},speed:0,travel:0,
  keys:new Set(['KeyW']),collision:()=>false,nearHeight:(x,z)=>z*.15,stream(){}});
 vm.runInContext('function movement(dt)'+movement,controls);

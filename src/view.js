@@ -53,7 +53,17 @@ function createView(){
   }
   distance=Math.min(limit,distance+(limit-distance)*(1-Math.exp(-dt*8)));
   show=distance>(show?.78:.94);
-  return show?sub(focus,mul(f,distance)):first;
+  if(!show)return first;
+  const eye=sub(focus,mul(f,distance));
+  if(p.swim){
+   const sea=waterAt(eye[0],eye[2],time);
+   if(sea.depth>.2){
+    const above=Math.max(eye[1],sea.level+.19);
+    const below=Math.max(sea.floor+.22,Math.min(eye[1],sea.level-.22));
+    eye[1]=W.mix(above,below,W.S(-.09,.52,p.depth));
+   }
+  }
+  return eye;
  }
  return {camera,toggle,scroll,third:()=>third,visible:()=>show};
 }
