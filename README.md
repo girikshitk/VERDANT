@@ -22,3 +22,7 @@ Five biome-aware mesh types (lupins, cattails, fungal logs, moss-covered stones,
 
 ## 2.2 — Land and sky
 Ten additions: terrain-following stream cascades; wind-sculpted pines; balanced rock formations; giant mushroom groves; beach shell banks; moving cloud shadows; rain ripple rings; meteor trails; storm lightning; drifting leaves. 53 mesh types and 52 biomes. Cascades are procedural water ribbons, not a hydrodynamic simulation; wildlife and leaves use GPU sprites.
+
+
+## 2.3 — Performance and polish
+20-byte packed terrain/static vertices (previously 36), 20-byte instanced transforms (previously 28), compact referenced-only water vertices (24 bytes), 8-cell far terrain, shorter default horizon, bounded worker results and adaptive resolution. Smooth weather and wildlife fades, rooted wind, refined sunlight/meteor/lightning/ripple/cascade effects, lower-cost distant shading, compatibility depth texture and pointer-lock fallback. Optional shader failures disable that effect; WebGL 2 is still required. Debug `verdantStats()` includes geometry allocation estimates, render scale and queue size. These are buffer counts, not total browser memory.
