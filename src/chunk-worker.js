@@ -1,5 +1,5 @@
 importScripts('world.js');
-const W=World,SIZE=128,COUNT=44;
+const W=World,SIZE=128,COUNT=49;
 // A common placement grid for all LODs: retained objects never change position or scale.
 const canopy={3:[19,22],4:[0,17],5:[0,17],6:[0,0,17,3],7:[0,16,1,23],8:[1,1,22],9:[1,20],12:[20,23],13:[4,4,5,22],14:[7,4],15:[6,6,21],16:[8,21],17:[8],18:[8,21],19:[6,20],21:[2,2,0],22:[19,5,22],24:[1,20],25:[3,3,18],26:[5,20],27:[20,6,0],28:[16,16,1],29:[17,17,1],30:[18,18,1],31:[22,4,16],32:[4,22],33:[21,8],34:[23],35:[],37:[23,1],38:[19,23],39:[17,0,19],40:[20],41:[21,21,8],43:[19,22],44:[23],45:[0,6],46:[20,6],47:[19,19,17],49:[20,20,1],51:[20]};
 const density={3:.10,4:.03,5:.03,6:.26,7:.44,8:.38,9:.06,12:.035,13:.50,14:.45,15:.10,16:.025,17:.009,18:.03,19:.045,21:.30,22:.28,24:.06,25:.33,26:.02,27:.12,28:.24,29:.32,30:.24,31:.45,32:.21,33:.025,34:.015,37:.02,38:.09,39:.35,40:.025,41:.10,43:.15,44:.01,45:.02,46:.03,47:.15,49:.20,51:.015};
@@ -16,4 +16,21 @@ let spacing=5;for(let j=Math.floor(oz/spacing);j<Math.ceil((oz+SIZE)/spacing);j+
 if(lod===0){let sp=1.8;for(let j=Math.floor(oz/sp);j<Math.ceil((oz+SIZE)/sp);j++)for(let i=Math.floor(ox/sp);i<Math.ceil((ox+SIZE)/sp);i++){let r=W.hash(i,j,41);if(r>.80)continue;let x=(i+W.hash(i,j,42))*sp,z=(j+W.hash(i,j,43))*sp;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),dep=f.water-f.h;if(dep>.1){if(dep<1.1&&f.water>1&&r<.08&&f.temp>.4)put(28,x,z,.8,W.hash(i,j,45)*6.28,1,.8,f.water);continue}let a=floorPlants[b];if(!a?.length)continue;let chance=.16+W.S(-.25,.35,W.noise(x*.05,z*.05,212))*.60;if(r>chance)continue;let t=a[Math.floor(W.hash(i,j,47)*a.length)],s=.55+W.hash(i,j,44)*.95;put(t,x,z,s,W.hash(i,j,45)*6.28,.82+W.hash(i,j,46)*.29,s,f.h)}}
 // Landmark positions and scale are deterministic at regional scale, independent of LOD.
 for(let j=Math.floor(oz/80);j<Math.ceil((oz+SIZE)/80);j++)for(let i=Math.floor(ox/80);i<Math.ceil((ox+SIZE)/80);i++){let x=(i+.18+W.hash(i,j,511)*.64)*80,z=(j+.18+W.hash(i,j,512)*.64)*80;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),r=W.hash(i,j,513),a=({2:[40,38],6:[38,41],7:[16,41],11:[37,39],13:[16,35],16:[33,36],17:[33,36],18:[33,36],20:[34,34],23:[38,40],26:[40],28:[16,41],31:[16,35],32:[35,43],33:[33,36],34:[34],36:[37],37:[37,38],41:[33,36],42:[29],44:[39,39],49:[38],51:[38,39]})[b];if(a&&r<.37&&f.water-f.h<.15){let t=a[Math.floor(W.hash(i,j,514)*a.length)],s=.9+W.hash(i,j,515)*1.8;put(t,x,z,s,W.hash(i,j,516)*6.28,.95,s,f.h)}}
+
+// Living details: same world-cell positions at every terrain resolution.
+for(let j=Math.floor(oz/8);j<Math.ceil((oz+SIZE)/8);j++)for(let i=Math.floor(ox/8);i<Math.ceil((ox+SIZE)/8);i++){
+ let x=(i+.1+W.hash(i,j,1201)*.8)*8,z=(j+.1+W.hash(i,j,1202)*.8)*8;
+ if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;
+ let r=W.hash(i,j,1203);if(r>.52)continue;
+ let f=W.fields(x,z),b=W.biome(f,x,z),dep=f.water-f.h,t=-1;
+ if(f.temp<.28&&[10,11,12,36,37,50,51].includes(b)&&dep<.15&&r<.12)t=48;
+ else if(dep>-.5&&dep<.48&&f.temp>.3&&f.wet>.42&&r<.48)t=45;
+ else if(dep<-.1&&[4,5,9,21,30,40,45].includes(b)&&r<.36)t=44;
+ else if(dep<-.1&&[6,7,8,13,25,28,29,31,39].includes(b)&&r<.10)t=46;
+ else if(dep<-.1&&f.wet>.53&&r<.14)t=47;
+ if(t<0||lod===2&&t<47||lod===1&&t<46&&W.hash(i,j,1204)>.55)continue;
+ if(W.normal(x,z,2)[1]<.75)continue;
+ let s=.65+W.hash(i,j,1205)*.8;
+ put(t,x,z,s,W.hash(i,j,1206)*6.283,.86+W.hash(i,j,1207)*.22,s,f.h);
+}
 let indices=new Uint16Array(idx),waterIndices=new Uint16Array(wi),instances=batches.map(a=>new Float32Array(a)),co=new Float32Array(colliders);self.postMessage({cx,cz,lod,epoch,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax},[verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};
