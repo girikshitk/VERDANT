@@ -30,4 +30,34 @@ function halfPositive(x){if(!(x>0))return 0;let e=Math.floor(Math.log2(x));if(e<
 function packInstances(a){const n=a.length/7,out=new Uint8Array(n*20),v=new DataView(out.buffer);for(let i=0;i<n;i++){let j=i*7,k=i*20;for(let t=0;t<3;t++)v.setFloat32(k+t*4,a[j+t],true);for(let t=0;t<4;t++)v.setUint16(k+12+t*2,halfPositive(a[j+3+t]),true);}return out;}
 function packWater(a,indices){if(!indices.length)return {vertices:new Float32Array(0),indices:new Uint16Array(0)};let map=new Int32Array(a.length/9);map.fill(-1);let list=[],out=new Uint16Array(indices.length);for(let i=0;i<indices.length;i++){let j=indices[i];if(map[j]<0){map[j]=list.length/6;let k=j*9;list.push(a[k],a[k+1],a[k+2],a[k+6],a[k+7],a[k+8]);}out[i]=map[j];}return {vertices:new Float32Array(list),indices:out};}
 
-g.World={packTerrain,packInstances,packWater,setSeed,hash,noise,fb,fields,height,biome,surface,normal,biomes:B,clamp,mix,S,weather};})(typeof self!=='undefined'?self:globalThis);
+
+// Atmosphere profiles: horizon RGB, distance-fog multiplier, ground-mist density, height in metres,
+// wind, surf/water, birds, insects, night crickets. All 52 biome IDs are explicitly assigned.
+const airGroups=[
+ ['Open sea',[.58,.76,.83],1.04,.0016,22,[.52,.96,.07,.01,.01]],
+ ['Coastal air',[.72,.82,.79],.94,.0014,15,[.48,.78,.22,.09,.08]],
+ ['Wetland haze',[.64,.76,.69],.70,.0050,9,[.19,.35,.55,.65,.80]],
+ ['Meadow air',[.76,.82,.73],1.10,.0018,7,[.38,.06,.64,.47,.70]],
+ ['Woodland mist',[.62,.75,.66],.86,.0037,10,[.29,.04,.79,.36,.63]],
+ ['Ancient canopy',[.55,.69,.62],.70,.0050,14,[.20,.08,.79,.47,.68]],
+ ['Boreal air',[.66,.77,.78],1.02,.0028,11,[.42,.05,.34,.08,.09]],
+ ['Alpine clarity',[.72,.82,.88],1.24,.0011,16,[.82,.03,.18,.04,.02]],
+ ['Snow and ice',[.73,.84,.92],.96,.0021,20,[.80,.04,.06,.01,.01]],
+ ['Tropical mist',[.62,.80,.70],.68,.0055,13,[.19,.16,.88,.89,.83]],
+ ['Dry savanna',[.83,.77,.57],1.03,.0016,10,[.49,.01,.27,.48,.37]],
+ ['Desert dust',[.88,.71,.51],.85,.0020,19,[.78,.00,.06,.08,.10]],
+ ['Volcanic haze',[.68,.65,.68],.80,.0031,18,[.72,.00,.07,.03,.02]],
+ ['Autumn air',[.84,.76,.65],.97,.0026,8,[.36,.04,.57,.24,.48]],
+ ['Cloud forest',[.68,.81,.79],.53,.0060,25,[.40,.14,.58,.56,.56]],
+ ['Freshwater shore',[.68,.81,.78],.80,.0035,9,[.23,.70,.55,.51,.67]],
+ ['Flower heath',[.79,.76,.84],1.02,.0021,8,[.42,.04,.48,.57,.57]],
+ ['Crystal highlands',[.72,.77,.89],1.06,.0017,18,[.66,.02,.12,.05,.07]]
+];
+const airMap=[0,1,1,2,3,3,4,5,6,7,8,8,8,9,9,10,11,11,11,10,12,4,2,1,16,13,1,10,5,4,13,14,14,11,12,11,8,8,2,5,16,11,1,2,17,3,10,15,15,6,8,7];
+const atmosphereProfiles=airMap.map((k,i)=>{let a=airGroups[k],col=palette[i];return {name:a[0],tint:a[1].map((v,j)=>mix(v,col[j],.10)),range:a[2]*(.96+(i%5)*.02),mist:a[3],height:a[4],sound:a[5].slice()};});
+function atmosphere(x,z){let tint=[0,0,0],sound=[0,0,0,0,0],range=0,mist=0,h=0,base=0,weight=0;let center=fields(x,z),id=biome(center,x,z);
+ for(let [dx,dz,w] of [[0,0,4],[-28,0,1],[28,0,1],[0,-28,1],[0,28,1]]){let f=dx||dz?fields(x+dx,z+dz):center,p=atmosphereProfiles[biome(f,x+dx,z+dz)];for(let j=0;j<3;j++)tint[j]+=p.tint[j]*w;for(let j=0;j<5;j++)sound[j]+=p.sound[j]*w;range+=p.range*w;mist+=p.mist*w;h+=p.height*w;base+=Math.max(f.h,f.water)*w;weight+=w;}
+ return {name:atmosphereProfiles[id].name,tint:tint.map(v=>v/weight),sound:sound.map(v=>v/weight),range:range/weight,mist:mist/weight,height:h/weight,base:base/weight,water:center.water,temp:center.temp,wet:center.wet};
+}
+
+g.World={atmosphere,atmosphereProfiles,packTerrain,packInstances,packWater,setSeed,hash,noise,fb,fields,height,biome,surface,normal,biomes:B,clamp,mix,S,weather};})(typeof self!=='undefined'?self:globalThis);
