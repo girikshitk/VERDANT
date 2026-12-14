@@ -26,3 +26,7 @@ Ten additions: terrain-following stream cascades; wind-sculpted pines; balanced 
 
 ## 2.3 — Performance and polish
 20-byte packed terrain/static vertices (previously 36), 20-byte instanced transforms (previously 28), compact referenced-only water vertices (24 bytes), 8-cell far terrain, shorter default horizon, bounded worker results and adaptive resolution. Smooth weather and wildlife fades, rooted wind, refined sunlight/meteor/lightning/ripple/cascade effects, lower-cost distant shading, compatibility depth texture and pointer-lock fallback. Optional shader failures disable that effect; WebGL 2 is still required. Debug `verdantStats()` includes geometry allocation estimates, render scale and queue size. These are buffer counts, not total browser memory.
+
+
+## 2.4 — Atmospheres
+A smooth 12-minute default day/night cycle (4/24 minute options, fixed dawn/morning/noon/sunset/night), moving sun and moon, twilight palette, stars, moonlit terrain/water, stylized atmospheric scattering, analytic height fog with regional blending and weather response, and procedural Web Audio wind, water, bird, insect, cricket and rain loops. All 52 biomes receive an atmosphere profile drawn from 18 environmental families; sound levels blend across nearby biome samples, day/night and weather. Audio starts only after Enter and has a volume slider. No external assets or added framebuffers. WebGL 2 remains required; Web Audio is optional. The existing packed buffers and adaptive resolution are unchanged.
