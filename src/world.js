@@ -24,4 +24,10 @@ for(let k=0;k<4;k++){let off=k%2?.027:-.027,ff={...f,temp:clamp(f.temp+(k<2?off:
 let grain=fb(x*.09,z*.09,4,3)*.12+noise(x*.7,z*.7,7)*.035,band=Math.sin(f.h*.26+fb(x*.03,z*.03,45,2)*2)*.035;if([18,20,33,34,44,51].includes(b))grain+=band;return c.map(v=>clamp(v+grain));}
 function height(x,z){return fields(x,z).h}function normal(x,z,step=1.5){let a=height(x-step,z)-height(x+step,z),b=2*step,c=height(x,z-step)-height(x,z+step),l=Math.hypot(a,b,c);return[a/l,b/l,c/l]}
 function weather(x,z,t){let a=fb(x*.00045+t*.0005,z*.00045-t*.00022,679,3)*.5+.5,b=fields(x,z);let cloud=S(.28,.73,a),precip=S(.52,.78,a)*S(.36,.68,b.wet);return {cloud,rain:precip*S(.18,.29,b.temp),snow:precip*(1-S(.18,.29,b.temp)),wind:.22+cloud*.58,fog:cloud*.35+S(.74,.95,b.wet)*.16};}
-g.World={setSeed,hash,noise,fb,fields,height,biome,surface,normal,biomes:B,clamp,mix,S,weather};})(typeof self!=='undefined'?self:globalThis);
+
+function packTerrain(a){const n=a.length/9,out=new Uint8Array(n*20),v=new DataView(out.buffer);for(let i=0;i<n;i++){let j=i*9,k=i*20;for(let t=0;t<3;t++){v.setFloat32(k+t*4,a[j+t],true);v.setInt8(k+12+t,Math.round(clamp(a[j+3+t],-1,1)*127));v.setUint8(k+16+t,Math.round(clamp(a[j+6+t])*255));}}return out;}
+function halfPositive(x){if(!(x>0))return 0;let e=Math.floor(Math.log2(x));if(e< -14)return Math.round(x*16777216);if(e>15)return 0x7bff;return Math.min(0x7bff,((e+15)<<10)+Math.round((x/2**e-1)*1024));}
+function packInstances(a){const n=a.length/7,out=new Uint8Array(n*20),v=new DataView(out.buffer);for(let i=0;i<n;i++){let j=i*7,k=i*20;for(let t=0;t<3;t++)v.setFloat32(k+t*4,a[j+t],true);for(let t=0;t<4;t++)v.setUint16(k+12+t*2,halfPositive(a[j+3+t]),true);}return out;}
+function packWater(a,indices){if(!indices.length)return {vertices:new Float32Array(0),indices:new Uint16Array(0)};let map=new Int32Array(a.length/9);map.fill(-1);let list=[],out=new Uint16Array(indices.length);for(let i=0;i<indices.length;i++){let j=indices[i];if(map[j]<0){map[j]=list.length/6;let k=j*9;list.push(a[k],a[k+1],a[k+2],a[k+6],a[k+7],a[k+8]);}out[i]=map[j];}return {vertices:new Float32Array(list),indices:out};}
+
+g.World={packTerrain,packInstances,packWater,setSeed,hash,noise,fb,fields,height,biome,surface,normal,biomes:B,clamp,mix,S,weather};})(typeof self!=='undefined'?self:globalThis);
