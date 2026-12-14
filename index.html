@@ -45,6 +45,7 @@ g.Geometry={names,library};})(typeof self!=='undefined'?self:globalThis);
 </script><script>/* WebGL2 shaders: GPU-driven wind, terrain microdetail, aerial perspective and water. */
 const Shaders={};
 Shaders.common=`precision highp float;
+precision highp int;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.;a*=.5;}return s;}
@@ -53,6 +54,7 @@ vec3 finishColor(vec3 c){return pow(max(c,vec3(0.)),vec3(.92));}
 `;
 Shaders.worldVS=`#version 300 es
 precision highp float;
+precision highp int;
 layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 col;layout(location=3)in vec3 ip;layout(location=4)in vec2 scale;layout(location=5)in float yaw;layout(location=6)in float tint;
 uniform mat4 vp;uniform int instanced;uniform float time,wind;out vec3 vWorld,vNormal,vColor;out float vHeight;uniform mat4 lightVP;out vec4 vShadow;
 void main(){vec3 q=p,nn=n;vColor=col;vHeight=p.y;if(instanced==1){float s=sin(yaw),c=cos(yaw);mat2 r=mat2(c,-s,s,c);q.xz=r*(q.xz*scale.x);q.y*=scale.y;nn.xz=r*nn.xz;nn=normalize(nn/vec3(scale.x,scale.y,scale.x));float sway=sin(time*1.5+ip.x*.23+ip.z*.31)+.5*sin(time*2.7+ip.z*.12);q.x+=sway*wind*min(p.y*p.y*.09,1.5)*scale.y;q.z+=cos(time*1.2+ip.x*.2)*wind*min(p.y*.15,1.)*scale.y;q+=ip;vColor*=tint;}
@@ -64,15 +66,18 @@ float shadow(vec3 n){if(shadowOn==0)return 1.;vec3 q=vShadow.xyz/vShadow.w*.5+.5
 void main(){vec3 n=normalize(vNormal);if(instanced==1&&!gl_FrontFacing)n=-n;float dist=length(vWorld-eye);vec3 c=vColor;if(instanced==0){float micro=noise(vWorld.xz*2.4)*.12+noise(vWorld.xz*.55)*.10-.11;float grit=noise(vWorld.xz*6.2);c*=1.+micro+grit*.045;float steep=smoothstep(.28,.69,1.-n.y);vec3 stone=mix(vec3(.39,.39,.36),vec3(.69,.66,.57),noise(vWorld.xz*.11+vWorld.y*.22));stone*=.91+.09*sin(vWorld.y*.43+noise(vWorld.xz*.04)*4.);c=mix(c,stone,steep*.83);if(vWorld.y<.3)c*=.73;else if(vWorld.y<1.4)c*=.89;}
 float d=max(dot(n,sun),0.)*(1.-cloudiness*.45);float ambient=.48+.20*max(n.y,0.);float sh=shadow(n);vec3 sunTint=mix(vec3(1.,.68,.38),vec3(1.,.96,.81),smoothstep(.05,.7,sun.y));vec3 lit=c*(mix(vec3(.19,.28,.43),vec3(.69,.79,.85),day)*ambient+sunTint*d*day*.68*sh);if(instanced==1)lit*=mix(.81,1.04,smoothstep(0.,2.2,vHeight));lit*=1.-precip*.13;float fog=1.-exp(-pow(dist/fogDist,1.43));fog=max(fog,1.-exp(-dist*.0005*exp(-max(vWorld.y,0.)*.035)));vec3 ray=normalize(vWorld-eye);vec3 f=fogColor(ray,sun,day);if(eye.y<0.){fog=1.-exp(-dist*.08);f=vec3(.12,.35,.40);}frag=vec4(finishColor(mix(lit,f,clamp(fog,0.,1.))),1.);}`;
 Shaders.shadowFS=`#version 300 es
-precision highp float;void main(){}`;
+precision highp float;
+precision highp int;void main(){}`;
 Shaders.skyVS=`#version 300 es
-precision highp float;out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p*2.-1.;gl_Position=vec4(uv,1.,1.);}`;
+precision highp float;
+precision highp int;out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p*2.-1.;gl_Position=vec4(uv,1.,1.);}`;
 Shaders.skyFS=`#version 300 es
 ${Shaders.common}
 in vec2 uv;uniform vec3 right,up,forward,eye,sun;uniform float aspect,tanFov,time,day,cloudiness,precip;out vec4 frag;
 void main(){vec3 ray=normalize(forward+right*uv.x*aspect*tanFov+up*uv.y*tanFov);float y=max(ray.y,0.);float sd=max(dot(ray,sun),0.);vec3 horizon=fogColor(ray,sun,day);vec3 zen=mix(vec3(.009,.017,.055),vec3(.15,.43,.68),day);vec3 c=mix(horizon,zen,pow(y,.46));c+=vec3(1.,.60,.24)*pow(sd,12.)*.22*day;c+=vec3(1.,.89,.64)*pow(sd,180.)*.62*day;c=mix(c,vec3(1.,.96,.77),smoothstep(.99935,.99975,sd)*day);if(ray.y>.015){vec2 pos=eye.xz*.00025+ray.xz/(ray.y+.13)*.62+vec2(time*.005,time*.001);float cl=fb(pos*2.8+fb(pos*1.6)*.8);float m=smoothstep(.60-cloudiness*.22,.77-cloudiness*.16,cl)*smoothstep(.015,.12,ray.y);float edges=fb(pos*2.8+vec2(.04,.05));vec3 cloud=mix(vec3(.52,.63,.70),vec3(1.,.94,.81),smoothstep(.43,.68,edges)+pow(sd,9.)*.2);cloud=mix(vec3(.07,.10,.17),cloud,day);cloud=mix(cloud,vec3(.31,.39,.45)*(.35+.65*day),precip*.75);c=mix(c,cloud,m*.94);float star=step(.9985,hash(floor(ray.xz/(ray.y+.23)*700.)))*(1.-day)*smoothstep(.04,.3,ray.y);c+=star*.62*(1.-m);float aurora=pow(max(0.,sin(ray.x*13.+sin(ray.z*6.+time*.04)*2.)),5.)*smoothstep(.08,.25,ray.y)*(1.-smoothstep(.26,.70,ray.y));float polar=smoothstep(.72,.96,noise(eye.xz*.00013));c+=vec3(.12,.55,.35)*aurora*polar*(1.-day)*(1.-m)*.58;float moon=dot(ray,normalize(vec3(-sun.x,max(.13,-sun.y),-sun.z)));c=mix(c,vec3(.82,.87,.82),smoothstep(.9990,.99945,moon)*(1.-day));}frag=vec4(finishColor(c),1.);}`;
 Shaders.waterVS=`#version 300 es
-precision highp float;layout(location=0)in vec3 p;layout(location=2)in vec3 col;uniform mat4 vp;out vec3 w;out float depth;out float temp;void main(){w=p;depth=-col.x;temp=col.y;gl_Position=vp*vec4(p,1.);}`;
+precision highp float;
+precision highp int;layout(location=0)in vec3 p;layout(location=2)in vec3 col;uniform mat4 vp;out vec3 w;out float depth;out float temp;void main(){w=p;depth=-col.x;temp=col.y;gl_Position=vp*vec4(p,1.);}`;
 Shaders.waterFS=`#version 300 es
 ${Shaders.common}
 in vec3 w;in float depth,temp;uniform vec3 eye,sun;uniform float day,time,fogDist,cloudiness,precip;out vec4 frag;
