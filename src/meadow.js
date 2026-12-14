@@ -57,6 +57,10 @@ function createMeadow(gl, W) {
   }
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
   gl.generateMipmap(gl.TEXTURE_2D);
+  // Preserve brush strokes at a grazing angle without undersampling them.
+  const af=gl.getExtension('EXT_texture_filter_anisotropic');
+  if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,
+   Math.min(4,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
  }
  paintTile();
  const contact=texture(2,false);
@@ -138,7 +142,7 @@ function createMeadow(gl, W) {
  // Interpolate the same diagonal as the terrain's index buffer.
  function build(ch,tx,tz,steps,outer){
   const {samples}=ch.ground,out=new ArrayBuffer(steps*steps*16),data=new DataView(out);
-  let count=0;
+  let count=0,minY=Infinity,maxY=-Infinity;
   const startX=(tx-ch.cx*16)*3,startZ=(tz-ch.cz*16)*3;
   for(let j=0;j<steps;j++)for(let i=0;i<steps;i++){
    const ix=tx*steps+i,iz=tz*steps+j;
@@ -152,8 +156,9 @@ function createMeadow(gl, W) {
    }
    const cover=sample(1),growth=sample(2);
    if(cover<.20||W.hash(ix,iz,883)>cover*W.S(.09,.55,growth))continue;
-   const b=count++*16;
-   data.setFloat32(b,(tx+dx)*tileSize,true);data.setFloat32(b+4,sample(0),true);
+   const b=count++*16,h=sample(0);
+   minY=Math.min(minY,h);maxY=Math.max(maxY,h);
+   data.setFloat32(b,(tx+dx)*tileSize,true);data.setFloat32(b+4,h,true);
    data.setFloat32(b+8,(tz+dz)*tileSize,true);
    data.setUint8(b+12,W.hash(ix,iz,884)*256);
    data.setUint8(b+13,255*(.32+.68*growth)*(.5+.5*W.hash(ix,iz,885)));
@@ -166,7 +171,8 @@ function createMeadow(gl, W) {
    gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(out,0,count*16),gl.STATIC_DRAW);
    bytes+=count*16;
   }
-  return {buffer,count,tx,tz,outer};
+  return {buffer,count,tx,tz,outer,midY:count?(minY+maxY)*.5:0,
+          radius:count?Math.hypot(4,4,(maxY-minY)*.5)+1:0};
  }
  function release(tile){
   if(tile.buffer)gl.deleteBuffer(tile.buffer);
@@ -212,15 +218,16 @@ function createMeadow(gl, W) {
   p.u('contactUV',origin);p.u('grassRange',range);
   p.i('paint',1);p.i('contacts',2);
  }
- function draw(p,eye,forward,range,wind){
+ function draw(p,eye,frustum,range,wind){
   p.u('wind',wind);gl.bindVertexArray(vao);drawn=0;
   for(const outer of [false,true]){
    p.i('instanced',outer?3:2);
    const limit=range+(outer?22:6);
    for(const t of tiles.values()){
     if(t.outer!==outer||!t.count)continue;
-    const x=t.tx*8+4-eye[0],z=t.tz*8+4-eye[2];
-    if(x*x+z*z>limit*limit||x*forward[0]+z*forward[2]<-7&&Math.abs(forward[1])<.32)continue;
+    const x=t.tx*8+4,z=t.tz*8+4;
+    if((x-eye[0])**2+(z-eye[2])**2>limit*limit)continue;
+    if(!frustum.intersects(x,t.midY,z,t.radius))continue;
     gl.bindBuffer(gl.ARRAY_BUFFER,t.buffer);
     gl.vertexAttribPointer(3,3,gl.FLOAT,false,16,0);
     gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,16,12);

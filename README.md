@@ -4,6 +4,28 @@
 
 ![Morning light across the cherry grove, seed 924, Balanced preset](docs/cherry-grove.webp)
 
+## 2.6 — Smoother grass and foliage
+
+The renderer keeps a fixed pixel grid during play. Open the pause menu to see the actual resolution and anti-aliasing mode. These presets apply automatically.
+
+| Graphics | Anti-aliasing | Render size |
+| --- | --- | --- |
+| Balanced | Up to 4× MSAA | Display resolution up to a 2560 × 1440 pixel budget |
+| High | Up to 4× MSAA | Up to 125% per axis, within a 3840 × 2160 pixel budget |
+| Low | FXAA | Display resolution up to a 1920 × 1080 pixel budget |
+
+Device scale is capped at 2 on Low and Balanced, and 2.5 on High. Balanced and High fall back to FXAA when the browser lacks compatible multisample color and depth buffers. High can use substantially more graphics memory. On slower hardware, choose Low.
+
+Thin grass blades lose contrast as they shrink below a pixel. Ground textures use anisotropic filtering where available. The camera and sun each skip vegetation outside their view. Nearby foliage keeps its detail, and small plants fade into the ground at distance.
+
+### Grass comparison
+
+The two captures below use seed 924, the same camera pose, morning light and the Balanced preset at 800 × 450. Both runs used 100% render scale so you can see the edge smoothing independently of the old automatic resolution drop. Open the lossless images at full size to inspect individual blades.
+
+| [Version 2.5](docs/grass-2.5.webp) | [Version 2.6](docs/grass-2.6.webp) |
+| --- | --- |
+| ![Grass before smoothing](docs/grass-2.5.webp) | ![Grass with 4× MSAA](docs/grass-2.6.webp) |
+
 ## 2.5 — Living ground
 
 Walk through the cherry grove on seed 924. Grass grows in clumps around exposed soil, with lighter tips that bend in passing gusts. Cherry trees drop petals onto the ground. The opening camera has moved five metres west to give a clear view across the grove.
@@ -21,11 +43,11 @@ WASD/arrows move, mouse looks, Space jumps (or rises when swimming), Shift sprin
 52 climate/geology/elevation-dependent biomes. The generator combines continental uplift, warped ridge fields, coastal landforms, dune waves, sediment terraces, karst terrain, volcanic relief, inland basins and approximate river channels. Local water surfaces support elevated lakes, shallow banks, underwater vegetation and cold-region ice. Procedural asset library: 53 original meshes, including giant redwoods, birch, aspen, willow, juniper, cypress, ferns, lavender, coral, kelp, sandstone arches, basalt formations, hoodoos, crystal spires and driftwood. Placement uses deterministic jittered grids, regional clusters, slope filtering, variable scales and tint; landmarks recur at sparse seeded coordinates. Models are generated, not imported. Climate-driven cloud cover, wind, mist, rain and snowfall, day/night light, stars and conditional aurora effects are shader-driven. The terrain is a heightfield, not a geological simulation; caves/overhangs are not generated as traversable underground networks. Rivers are approximate contour channels, not a physically simulated drainage system. The world streams without a fixed playable boundary, but very distant coordinates eventually encounter floating-point precision limitations. Water uses stylized procedural reflections, not ray tracing.
 
 ## Performance
-Custom WebGL 2, shared geometry and instanced draw calls, up to three terrain workers, transferable buffers, chunk disposal, three terrain detail levels, deterministic thinning of distant vegetation, distance/direction culling, bounded streaming radius, GPU wind and precipitation. Start at RTX 4060 Balanced, reduce to Low if needed. High extends terrain radius to six 128 m regions; display resolution and shadows also increase. GPU/VRAM allocation depends on scene and browser; no RTX 4060 FPS guarantee. The source remains dependency-free.
+Custom WebGL 2, shared geometry and instanced draw calls, up to three terrain workers, transferable buffers, chunk disposal, three terrain detail levels, deterministic thinning of distant vegetation, distance/direction culling, bounded streaming radius, GPU wind and precipitation. Start with Balanced. High extends terrain radius to six 128 m regions; display resolution and shadows also increase. GPU/VRAM allocation depends on scene and browser; no RTX 4060 FPS guarantee. The source remains dependency-free.
 
 ## Verification
 
-Run `node tests/meadow.cjs` to check seed replay, chunk seams, biome coverage masks and all 53 mesh buffers. In the browser, `verdantStats().meadow` reports cached tiles, tufts submitted in the latest frame and the size of the grass instance buffers in bytes. Geometry counters exclude textures, driver allocations and browser overhead.
+Run `node tests/rendering.cjs` to check resolution limits, sample selection, frustum tests and packed instance data. Run `node tests/meadow.cjs` to check seed replay, chunk seams, biome coverage masks and all 53 mesh buffers. In the browser, `verdantStats().meadow` reports cached tiles, tufts submitted in the latest frame and the size of the grass instance buffers in bytes. The `resolution`, `renderScale` and `antiAliasing` fields show the active render settings. `renderScale` is the drawing buffer width divided by physical viewport width. Geometry counters exclude framebuffers, textures, driver allocations and browser overhead.
 
 ## 2.1 — Living details
 Five biome-aware mesh types (lupins, cattails, fungal logs, moss-covered stones, ice clusters), three GPU-animated wildlife populations (birds, butterflies, fireflies), directional sun glows through broken clouds, and rain-darkened terrain with wet highlights. 49 mesh types; the original 52 biomes remain. Wildlife is decorative and bounded by the nearby cell grid.

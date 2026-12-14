@@ -26,12 +26,12 @@ layout(location=5)in float yaw;
 layout(location=6)in float tint;
 uniform mat4 vp,lightVP;
 uniform int instanced;
-uniform float time,wind,grassRange;
+uniform float time,wind,grassRange,focalPixels,plantRange;
 uniform vec3 eye;
-out vec3 vWorld,vNormal,vColor;
-out vec2 vField;
-out float vHeight;
-out vec4 vShadow;
+centroid out vec3 vWorld,vNormal,vColor;
+centroid out vec2 vField;
+centroid out float vHeight;
+centroid out vec4 vShadow;
 void main(){
  vec3 q=p,nn=n.xyz;
  vColor=col.rgb;vHeight=p.y;vField=vec2(col.a,n.w);
@@ -48,6 +48,10 @@ void main(){
   q.xz=mat2(cs,-sn,sn,cs)*p.xz*(.66+.46*scale.y)+vec2(sweep,sweep*.42);
   q.y=p.y*(.30+scale.y*1.32)-abs(sweep)*.14;
   if(instanced==3){q.xz*=2.25;q.y*=1.12;}
+  // Narrow blades cannot carry the same contrast as a full-sized leaf.
+  // Estimate the projected width in pixels before applying the tip glint.
+  float pixels=(instanced==3?.094:.042)*focalPixels*fade/max(length(ip-eye),.1);
+  float detail=smoothstep(.24,2.3,pixels);
   q=ip+q*fade;
   nn=normalize(vec3(q.x-ip.x+.08, .46, q.z-ip.z));
   vHeight=t;
@@ -56,7 +60,10 @@ void main(){
   vColor*=n.y*(.83+.30*scale.z);
   vColor=mix(vColor,vColor*vec3(1.51,.93,.73)+vec3(.12,.03,.01),scale.w);
   vColor=mix(vColor,vec3(.98,.82,.39),smoothstep(.86,1.,scale.z)*t*t*.74);
-  vField=vec2(scale.w,scale.y);
+  vec3 average=mix(vec3(.38,.625,.30),vec3(.66,.605,.21),scale.w);
+  vColor=mix(average,vColor,.32+.68*detail);
+  nn=mix(vec3(0.,1.,0.),nn,.25+.75*detail);
+  vField=vec2(detail,scale.y);
  }else if(instanced==1){
   float s=sin(yaw),c=cos(yaw);
   mat2 r=mat2(c,-s,s,c);
@@ -66,16 +73,18 @@ void main(){
   float bend=min(max(p.y,0.)*max(p.y,0.)*.075,1.45)*scale.y;
   float sway=sin(time*1.35+ip.x*.13+ip.z*.11)+.28*sin(time*2.7+ip.z*.12);
   q.x+=sway*wind*gust*bend;q.z+=sin(time*1.08+ip.x*.17)*wind*gust*bend*.42;
+  // Only small plants use a draw limit. Ease them down before CPU culling.
+  if(plantRange>0.)q*=1.-smoothstep(.66*plantRange,plantRange,length(eye.xz-ip.xz));
   q+=ip;vColor*=tint;
  }
  vWorld=q;vNormal=nn;vShadow=lightVP*vec4(q,1.);gl_Position=vp*vec4(q,1.);
 }`;
 Shaders.worldFS=`#version 300 es
 ${Shaders.common}
-in vec3 vWorld,vNormal,vColor;
-in vec2 vField;
-in float vHeight;
-in vec4 vShadow;
+centroid in vec3 vWorld,vNormal,vColor;
+centroid in vec2 vField;
+centroid in float vHeight;
+centroid in vec4 vShadow;
 uniform vec3 eye,sun,contactUV;
 uniform float day,fogDist,cloudiness,precip,time;
 uniform int instanced,shadowOn;
@@ -155,7 +164,7 @@ void main(){
  }
  if(instanced>=2){
   float through=pow(max(0.,dot(normalize(vWorld-eye),sun)),3.);
-  lit+=vec3(1.,.77,.27)*vHeight*vHeight*(.07+through*.32)*direct*sh;
+  lit+=vec3(1.,.77,.27)*clamp(vHeight*vHeight,0.,1.)*(.07+through*.32)*vField.x*direct*sh;
  }
  float dusk=twilightAmount(sun);
  lit+=vec3(.22,.067,.035)*c*dusk*(.45+max(dot(n,sun),0.));
@@ -201,3 +210,31 @@ void main(){vec2 p=uv*vec2(aspect,1.);float a=0.;for(int i=0;i<3;i++){float j=fl
 
 Shaders.faunaVS="#version 300 es\nprecision highp float;\nprecision highp int;\nuniform mat4 vp;uniform vec3 anchor;uniform float time,variant,pixelScale;uniform int kind;\nout float phase;out float life;\nvoid main(){float i=float(gl_VertexID),a=i*2.399+variant*6.283;life=1.;phase=time*(kind==0?4.2:kind==1?10.:2.)+a;vec3 p=anchor;float radius=kind==0?12.+mod(i,4.)*1.7:kind==1?2.8:3.8;float orbit=time*(kind==0?.23:kind==1?.7:.31)+a;p.x+=cos(orbit)*radius+sin(orbit*1.7+a)*radius*.12;p.z+=sin(orbit)*radius+cos(orbit*1.5+a)*radius*.13;p.y+=kind==0?sin(orbit*2.)*2.+mod(i,3.)*1.3:kind==1?sin(phase*.5)*.38:sin(phase*.7)*.5;if(kind>=3){float fall=fract(time*.105+i*.173+variant);life=smoothstep(0.,.12,fall)*(1.-smoothstep(.78,1.,fall));p=anchor+vec3(cos(a+time*.7)*2.8+fall*2.,3.2-fall*3.1,sin(a+time*.5)*2.8);phase=time*2.+a;}gl_Position=vp*vec4(p,1.);float size=kind==0?1.05:kind==1?.24:kind==3?.18:kind==4?.09:.13;gl_PointSize=clamp(pixelScale*size/max(gl_Position.w,.1),1.,kind==0?48.:24.);}\n";
 Shaders.faunaFS="#version 300 es\nprecision highp float;\nprecision highp int;\nuniform int kind;uniform float daylight;in float phase;in float life;uniform float fade;out vec4 frag;\nvoid main(){vec2 p=gl_PointCoord*2.-1.;float a=0.;vec3 c=vec3(.14,.20,.23);if(kind==0){float wing=abs(p.x);float line=-.10+wing*(.35+.28*sin(phase));float shape=1.-smoothstep(.045,.16,abs(p.y-line));a=shape*(1.-smoothstep(.80,1.,wing));a=max(a,(1.-smoothstep(.07,.16,abs(p.x)))*(1.-smoothstep(.22,.44,abs(p.y))));a*=smoothstep(.06,.35,daylight);}else if(kind==1){float spread=.22+.55*abs(sin(phase));vec2 q=vec2((abs(p.x)-spread*.52)/spread,p.y);a=(1.-smoothstep(.45,.85,length(q*vec2(1.,1.3))))*smoothstep(.04,.3,daylight);c=mix(vec3(.32,.16,.08),vec3(1.,.63,.18),1.-smoothstep(.35,.72,length(q)));}else if(kind>=3){float co=cos(phase),si=sin(phase);vec2 q=mat2(co,-si,si,co)*p;q.x/=max(.23,abs(cos(phase*.7)));a=(1.-smoothstep(.68,.95,length(q*vec2(1.45,.78))))*smoothstep(.03,.35,daylight);c=kind==4?mix(vec3(1.,.48,.62),vec3(1.,.91,.87),.5+.5*sin(phase)):mix(vec3(.63,.23,.08),vec3(.97,.72,.25),.5+.5*sin(phase*.21));}else{float d=length(p);float blink=.12+.88*pow(.5+.5*sin(phase),2.);a=(1.-smoothstep(.0,1.,d))*blink*(1.-smoothstep(.12,.38,daylight));c=mix(vec3(.6,.91,.30),vec3(1.,1.,.76),1.-smoothstep(.05,.38,d));}a*=life*fade;if(a<.015)discard;frag=vec4(c,a);}\n";
+
+// Low-memory path. Select a tangent to the local edge, filter only along
+// that direction and reject a wider filter if it would create a halo.
+Shaders.fxaaFS=`#version 300 es
+precision highp float;
+uniform highp sampler2D scene;
+out vec4 frag;
+float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+vec3 at(vec2 p){return textureLod(scene,p,0.).rgb;}
+void main(){
+ vec2 px=1./vec2(textureSize(scene,0));
+ vec2 uv=gl_FragCoord.xy*px;
+ vec3 c=at(uv);
+ float m=luma(c);
+ float nw=luma(at(uv+px*vec2(-1,1))),ne=luma(at(uv+px));
+ float sw=luma(at(uv-px)),se=luma(at(uv+px*vec2(1,-1)));
+ float lo=min(m,min(min(nw,ne),min(sw,se)));
+ float hi=max(m,max(max(nw,ne),max(sw,se)));
+ if(hi-lo<max(.025,hi*.092)){frag=vec4(c,1.);return;}
+ vec2 dir=vec2((sw+se)-(nw+ne),(nw+sw)-(ne+se));
+ float damp=max(.008,(nw+ne+sw+se)*.03125);
+ dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+damp),vec2(-6.),vec2(6.))*px;
+ vec3 inner=.5*(at(uv-dir/6.)+at(uv+dir/6.));
+ vec3 wide=inner*.5+.25*(at(uv-dir*.5)+at(uv+dir*.5));
+ float y=luma(wide);
+ vec3 result=(y<lo||y>hi)?inner:wide;
+ frag=vec4(mix(c,result,.85),1.);
+}`;
