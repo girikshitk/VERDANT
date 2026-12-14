@@ -2,7 +2,28 @@
 
 [Explore VERDANT](https://girikshitk.github.io/VERDANT/) in a WebGL 2 browser, or download and open `index.html` to play offline. The landscape, plants, weather and sound are generated locally.
 
-![Morning light across the cherry grove, seed 924, Balanced preset](docs/cherry-grove.webp)
+![Third-person view in the cherry grove on Balanced, seed 924](docs/player-2.8.webp)
+
+## 2.8 — Playable explorer
+
+Press **V** to switch between third and first person. Scroll to zoom in third person. Move the mouse while standing still to orbit the character, then walk to turn toward your direction of travel. The camera moves in near terrain and solid scenery. The compass tape follows the camera every frame, even while standing still.
+
+The explorer has a 17-joint rig and original procedural animations for breathing, walking, sprinting, jumping and swimming. The legs sample the visible terrain, grass bends underfoot and the same pose drives the shadow on Balanced and High.
+
+### Making clothes and accessories
+
+[Download the rigged GLB](docs/VERDANT-Player.glb) for Blender. It includes the bind pose, vertex colours, separate body, hair and boxer brief meshes, five sample actions and named attachment points. The browser builds the mesh locally from [avatar.js](src/avatar.js). It doesn't load this reference file during play.
+
+- Keep the original scale in metres. The in-game bind pose uses Y up and faces −Z.
+- For fitted clothes, preserve joint names and use up to two bone influences per vertex. The shader blends the two corresponding matrices from `avatar.palette`. The generated mesh has separate index ranges in `avatar.parts`.
+- For a rigid accessory, use the world transform returned by `avatar.socket(name)`. Available names are `head`, `back`, `waist`, `shoulderL/R`, `handL/R` and `footL/R`. The GLB prefixes these markers with `Socket_`.
+- The shorts form part of the base silhouette. Keep the covered area concealed when replacing them. An equipment menu and runtime asset importer are outside this version.
+
+### Birds
+
+Small flocks bank over the terrain. Each bird has a 3D body, a forked tail and articulated wings with staggered downstrokes and gliding phases. Flock positions are seeded. One instanced draw renders each visible group.
+
+![Birds above the canopy from an elevated test camera](docs/birds-2.8.webp)
 
 ## 2.7 — Grounded slopes and smoother shadows
 
@@ -51,7 +72,7 @@ The terrain stores grass coverage and growth in two previously unused bytes per 
 Edit `source.html`, `style.css` and the scripts under `src/`. Run `python -m http.server` from the repository root to preview `source.html`. Run `python build.py` to regenerate the self-contained `index.html` for GitHub Pages.
 
 ## Controls
-WASD/arrows move, mouse looks, Space jumps (or rises when swimming), Shift sprints, Escape pauses, H toggles HUD, R returns to origin. Change the integer seed or graphics preset in the pause menu. Choose a living day cycle or a fixed time of day. No account or network access is required.
+WASD/arrows move, mouse looks, V switches camera, the wheel zooms in third person, Space jumps (or rises when swimming), Shift sprints, Escape pauses, H toggles HUD, R returns to origin. Change the integer seed or graphics preset in the pause menu. Choose a living day cycle or a fixed time of day. No account or network access is required.
 
 ## World
 52 climate/geology/elevation-dependent biomes. The generator combines continental uplift, warped ridge fields, coastal landforms, dune waves, sediment terraces, karst terrain, volcanic relief, inland basins and approximate river channels. Local water surfaces support elevated lakes, shallow banks, underwater vegetation and cold-region ice. Procedural asset library: 53 original meshes, including giant redwoods, birch, aspen, willow, juniper, cypress, ferns, lavender, coral, kelp, sandstone arches, basalt formations, hoodoos, crystal spires and driftwood. Placement uses deterministic jittered grids, regional clusters, slope filtering, variable scales and tint; landmarks recur at sparse seeded coordinates. Models are generated, not imported. Climate-driven cloud cover, wind, mist and snowfall, day/night light, stars and conditional aurora effects are shader-driven. The terrain is a heightfield, not a geological simulation; caves/overhangs are not generated as traversable underground networks. Rivers are approximate contour channels, not a physically simulated drainage system. The world streams without a fixed playable boundary, but very distant coordinates eventually encounter floating-point precision limitations. Water uses stylized procedural reflections, not ray tracing.
@@ -61,7 +82,7 @@ Custom WebGL 2, shared geometry and instanced draw calls, up to three terrain wo
 
 ## Verification
 
-Run `node tests/rendering.cjs` to check resolution limits, sample selection, frustum tests and packed instance data. Run `node tests/meadow.cjs` to check seed replay, chunk seams, biome coverage masks, terrain anchors, height texture packing, weather channels and all 53 mesh buffers. In the browser, `verdantStats().meadow` reports cached tiles, tufts submitted in the latest frame and the size of the grass instance buffers in bytes. The `resolution`, `renderScale` and `antiAliasing` fields show the active render settings. `renderScale` is the drawing buffer width divided by physical viewport width. Geometry counters exclude framebuffers, textures, driver allocations and browser overhead.
+Run `node tests/player.cjs` to check the rig, mesh, sockets, animation states, compass wrap, birds and slope sampling. Run `node tests/rendering.cjs` to check resolution limits, sample selection, frustum tests and packed instance data. Run `node tests/meadow.cjs` to check seed replay, chunk seams, biome coverage masks, terrain anchors, height texture packing, weather channels and all 53 mesh buffers. In the browser, `verdantStats().meadow` reports cached tiles, tufts submitted in the latest frame and the size of the grass instance buffers in bytes. The `resolution`, `renderScale` and `antiAliasing` fields show the active render settings. `renderScale` is the drawing buffer width divided by physical viewport width. Geometry counters exclude framebuffers, textures, driver allocations and browser overhead.
 
 ## 2.1 — Living details
 Five biome-aware mesh types (lupins, cattails, fungal logs, moss-covered stones, ice clusters), three GPU-animated wildlife populations (birds, butterflies, fireflies), directional sun glows through broken clouds, and rain-darkened terrain with wet highlights. 49 mesh types; the original 52 biomes remain. Wildlife is decorative and bounded by the nearby cell grid.

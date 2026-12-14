@@ -24,6 +24,8 @@ layout(location=3)in vec3 ip;
 layout(location=4)in vec4 scale;
 layout(location=5)in float yaw;
 layout(location=6)in float tint;
+layout(location=7)in vec3 joint;
+uniform mat4 bones[17];
 uniform mat4 vp,lightVP;
 uniform int instanced;
 uniform float time,wind,grassRange,focalPixels,plantRange;
@@ -33,7 +35,7 @@ centroid out vec2 vField;
 centroid out float vHeight;
 centroid out vec4 vShadow;
 uniform highp sampler2D groundGrid;
-uniform vec3 footing;
+uniform vec3 footing,feet;
 // Match the worker's triangle diagonal, including the upper half-cell.
 // Return elevation and the two partial derivatives in world units.
 vec3 groundAt(vec2 pos,float fallback){
@@ -57,7 +59,11 @@ vec3 groundAt(vec2 pos,float fallback){
 void main(){
  vec3 q=p,nn=n.xyz;
  vColor=col.rgb;vHeight=p.y;vField=vec2(col.a,n.w);
- if(instanced>=2){
+ if(instanced==4){
+  mat4 skin=bones[int(joint.x)]*(1.-joint.z)+bones[int(joint.y)]*joint.z;
+  q=(skin*vec4(p,1.)).xyz;
+  nn=normalize(mat3(skin)*nn);
+ }else if(instanced>=2){
   float t=n.x,angle=scale.x*6.28318,cs=cos(angle),sn=sin(angle);
   float dist=length(eye.xz-ip.xz);
   float fade=1.-smoothstep(grassRange*.57,grassRange*(.86+.14*scale.z),dist);
@@ -74,6 +80,11 @@ void main(){
   // Estimate the projected width in pixels before applying the tip glint.
   float pixels=(instanced==3?.094:.042)*focalPixels*fade/max(length(ip-eye),.1);
   float detail=smoothstep(.24,2.3,pixels);
+  // Part the meadow locally under the player's stride.
+  vec2 away=ip.xz-feet.xz;
+  float press=(1.-smoothstep(.08,.47,length(away)))*(1.-smoothstep(.13,.47,abs(ip.y-feet.y)));
+  q.y*=1.-press*.82;
+  q.xz+=away*t*press*.71;
   q*=fade;
   if(t<.5)q.y+=(groundAt(ip.xz+q.xz,ip.y).x-ip.y)*(1.-t);
   q+=ip;
@@ -127,7 +138,7 @@ centroid in vec3 vWorld,vNormal,vColor;
 centroid in vec2 vField;
 centroid in float vHeight;
 centroid in vec4 vShadow;
-uniform vec3 eye,sun,contactUV;
+uniform vec3 eye,sun,contactUV,feet;
 uniform float day,fogDist,cloudiness,time;
 uniform int instanced,shadowOn;
 uniform highp sampler2DShadow shadowTex;
@@ -203,13 +214,19 @@ void main(){
   float rim=pow(1.-max(0.,dot(n,normalize(eye-vWorld))),3.);
   lit+=sunTint*c*min(leaf,1.)*direct*sh*(.09+.28*rim);
  }
- if(instanced>=2){
+ if(instanced==2||instanced==3){
   float through=pow(max(0.,dot(normalize(vWorld-eye),sun)),3.);
   lit+=vec3(1.,.77,.27)*clamp(vHeight*vHeight,0.,1.)*(.07+through*.32)*vField.x*direct*sh;
  }
  float dusk=twilightAmount(sun);
  lit+=vec3(.22,.067,.035)*c*dusk*(.45+max(dot(n,sun),0.));
- lit*=ao;
+ if(instanced==4){
+  float rim=pow(1.-max(0.,dot(n,normalize(eye-vWorld))),3.);
+  lit+=c*(vec3(.138,.112,.105)+rim*vec3(.19,.23,.28))*(.45+.55*day);
+ }else{
+  vec3 offset=(vWorld-feet)*vec3(1.8,3.8,1.8);
+  lit*=ao*(1.-.35*(1.-smoothstep(.0,1.,dot(offset,offset))));
+ }
  float fog=sceneFog(eye,vWorld,fogDist);
  // A short, cool veil separates overlapping trunks in humid air.
  float veil=(1.-exp(-max(0.,dist-4.)*.010))*day*(1.-underwater);
@@ -244,8 +261,8 @@ ${Shaders.common}
 in vec2 uv;uniform float time,snow,aspect;out vec4 frag;
 void main(){vec2 p=uv*vec2(aspect,1.);float flakes=0.;for(int i=0;i<3;i++){float j=float(i);vec2 q=p*(17.+j*13.);q.x+=sin(time*.65+q.y*.2)*.65;q.y+=time*(1.8+j*.9);vec2 cell=floor(q),f=fract(q)-.5;float d=length(f);flakes+= (1.-smoothstep(.035,.10,d))*step(1.-snow*.35,hash(cell+j*37.))*.70;}frag=vec4(vec3(.94,.97,1.),clamp(flakes,0.,.65));}`;
 
-Shaders.faunaVS="#version 300 es\nprecision highp float;\nprecision highp int;\nuniform mat4 vp;uniform vec3 anchor;uniform float time,variant,pixelScale;uniform int kind;\nout float phase;out float life;\nvoid main(){float i=float(gl_VertexID),a=i*2.399+variant*6.283;life=1.;phase=time*(kind==0?4.2:kind==1?10.:2.)+a;vec3 p=anchor;float radius=kind==0?12.+mod(i,4.)*1.7:kind==1?2.8:3.8;float orbit=time*(kind==0?.23:kind==1?.7:.31)+a;p.x+=cos(orbit)*radius+sin(orbit*1.7+a)*radius*.12;p.z+=sin(orbit)*radius+cos(orbit*1.5+a)*radius*.13;p.y+=kind==0?sin(orbit*2.)*2.+mod(i,3.)*1.3:kind==1?sin(phase*.5)*.38:sin(phase*.7)*.5;if(kind>=3){float fall=fract(time*.105+i*.173+variant);life=smoothstep(0.,.12,fall)*(1.-smoothstep(.78,1.,fall));p=anchor+vec3(cos(a+time*.7)*2.8+fall*2.,3.2-fall*3.1,sin(a+time*.5)*2.8);phase=time*2.+a;}gl_Position=vp*vec4(p,1.);float size=kind==0?1.05:kind==1?.24:kind==3?.18:kind==4?.09:.13;gl_PointSize=clamp(pixelScale*size/max(gl_Position.w,.1),1.,kind==0?48.:24.);}\n";
-Shaders.faunaFS="#version 300 es\nprecision highp float;\nprecision highp int;\nuniform int kind;uniform float daylight;in float phase;in float life;uniform float fade;out vec4 frag;\nvoid main(){vec2 p=gl_PointCoord*2.-1.;float a=0.;vec3 c=vec3(.14,.20,.23);if(kind==0){float wing=abs(p.x);float line=-.10+wing*(.35+.28*sin(phase));float shape=1.-smoothstep(.045,.16,abs(p.y-line));a=shape*(1.-smoothstep(.80,1.,wing));a=max(a,(1.-smoothstep(.07,.16,abs(p.x)))*(1.-smoothstep(.22,.44,abs(p.y))));a*=smoothstep(.06,.35,daylight);}else if(kind==1){float spread=.22+.55*abs(sin(phase));vec2 q=vec2((abs(p.x)-spread*.52)/spread,p.y);a=(1.-smoothstep(.45,.85,length(q*vec2(1.,1.3))))*smoothstep(.04,.3,daylight);c=mix(vec3(.32,.16,.08),vec3(1.,.63,.18),1.-smoothstep(.35,.72,length(q)));}else if(kind>=3){float co=cos(phase),si=sin(phase);vec2 q=mat2(co,-si,si,co)*p;q.x/=max(.23,abs(cos(phase*.7)));a=(1.-smoothstep(.68,.95,length(q*vec2(1.45,.78))))*smoothstep(.03,.35,daylight);c=kind==4?mix(vec3(1.,.48,.62),vec3(1.,.91,.87),.5+.5*sin(phase)):mix(vec3(.63,.23,.08),vec3(.97,.72,.25),.5+.5*sin(phase*.21));}else{float d=length(p);float blink=.12+.88*pow(.5+.5*sin(phase),2.);a=(1.-smoothstep(.0,1.,d))*blink*(1.-smoothstep(.12,.38,daylight));c=mix(vec3(.6,.91,.30),vec3(1.,1.,.76),1.-smoothstep(.05,.38,d));}a*=life*fade;if(a<.015)discard;frag=vec4(c,a);}\n";
+Shaders.faunaVS="#version 300 es\nprecision highp float;\nprecision highp int;\nuniform mat4 vp;uniform vec3 anchor;uniform float time,variant,pixelScale;uniform int kind;\nout float phase;out float life;\nvoid main(){float i=float(gl_VertexID),a=i*2.399+variant*6.283;life=1.;phase=time*(kind==1?10.:2.)+a;vec3 p=anchor;float radius=kind==1?2.8:3.8;float orbit=time*(kind==1?.7:.31)+a;p.x+=cos(orbit)*radius+sin(orbit*1.7+a)*radius*.12;p.z+=sin(orbit)*radius+cos(orbit*1.5+a)*radius*.13;p.y+=kind==1?sin(phase*.5)*.38:sin(phase*.7)*.5;if(kind>=3){float fall=fract(time*.105+i*.173+variant);life=smoothstep(0.,.12,fall)*(1.-smoothstep(.78,1.,fall));p=anchor+vec3(cos(a+time*.7)*2.8+fall*2.,3.2-fall*3.1,sin(a+time*.5)*2.8);phase=time*2.+a;}gl_Position=vp*vec4(p,1.);float size=kind==1?.24:kind==3?.18:kind==4?.09:.13;gl_PointSize=clamp(pixelScale*size/max(gl_Position.w,.1),1.,24.);}\n";
+Shaders.faunaFS="#version 300 es\nprecision highp float;\nprecision highp int;\nuniform int kind;uniform float daylight;in float phase;in float life;uniform float fade;out vec4 frag;\nvoid main(){vec2 p=gl_PointCoord*2.-1.;float a=0.;vec3 c=vec3(.14,.20,.23);if(kind==1){float spread=.22+.55*abs(sin(phase));vec2 q=vec2((abs(p.x)-spread*.52)/spread,p.y);a=(1.-smoothstep(.45,.85,length(q*vec2(1.,1.3))))*smoothstep(.04,.3,daylight);c=mix(vec3(.32,.16,.08),vec3(1.,.63,.18),1.-smoothstep(.35,.72,length(q)));}else if(kind>=3){float co=cos(phase),si=sin(phase);vec2 q=mat2(co,-si,si,co)*p;q.x/=max(.23,abs(cos(phase*.7)));a=(1.-smoothstep(.68,.95,length(q*vec2(1.45,.78))))*smoothstep(.03,.35,daylight);c=kind==4?mix(vec3(1.,.48,.62),vec3(1.,.91,.87),.5+.5*sin(phase)):mix(vec3(.63,.23,.08),vec3(.97,.72,.25),.5+.5*sin(phase*.21));}else{float d=length(p);float blink=.12+.88*pow(.5+.5*sin(phase),2.);a=(1.-smoothstep(.0,1.,d))*blink*(1.-smoothstep(.12,.38,daylight));c=mix(vec3(.6,.91,.30),vec3(1.,1.,.76),1.-smoothstep(.05,.38,d));}a*=life*fade;if(a<.015)discard;frag=vec4(c,a);}\n";
 
 // Low-memory path. Select a tangent to the local edge, filter only along
 // that direction and reject a wider filter if it would create a halo.
