@@ -66,3 +66,45 @@ controls.movement(1/60);
 assert.equal(controls.player.ground,false);
 assert.ok(controls.player.vy>0);
 console.log('Passed slope descent and jump takeoff.');
+
+// Pose checks use the same bone transforms as the mesh and shadow shaders.
+function poseFor(state,heading=0,rate=60){
+ const body=A.rig(),speed=state.speed||0;
+ body.reset(heading);
+ const player={x:0,y:1.7,z:0,vx:-speed*Math.sin(heading),vz:-speed*Math.cos(heading),
+               ground:false,swim:true,depth:-.5,vy:0,...state};
+ for(let i=0;i<rate*2;i++)body.update(player,1/rate,()=>0);
+ return body;
+}
+const pos=(body,part)=>Array.from(body.socket(part).slice(12,15));
+const close=(a,b,epsilon=.0001)=>assert.ok(Math.abs(a-b)<epsilon,a+' versus '+b);
+for(const state of [{speed:3.15},{speed:3.15,depth:2,vy:-2.9},{speed:9,ground:true,swim:false}]){
+ const north=poseFor(state);
+ for(const yaw of [Math.PI/2,.73,-Math.PI/2,Math.PI]){
+  const turned=poseFor(state,yaw);
+  for(const key of Object.keys(A.sockets)){
+   const [x,y,z]=pos(north,key),[tx,ty,tz]=pos(turned,key);
+   close(tx,x*Math.cos(yaw)+z*Math.sin(yaw));
+   close(ty,y);
+   close(tz,z*Math.cos(yaw)-x*Math.sin(yaw));
+  }
+ }
+}
+const crawl=poseFor({speed:3.15}),tread=poseFor({speed:0,depth:-.36});
+assert.ok(pos(crawl,'head')[2]<pos(crawl,'footL')[2]-1.2);
+assert.ok(pos(tread,'head')[1]>pos(tread,'footR')[1]+1.5);
+for(const rate of [20,60,144]){
+ const down=poseFor({speed:3.15,depth:2,vy:-2.9},0,rate);
+ const up=poseFor({speed:3.15,depth:2,vy:2.9},0,rate);
+ assert.ok(pos(down,'head')[1]<pos(down,'waist')[1]);
+ assert.ok(pos(up,'head')[1]>pos(up,'waist')[1]);
+ const hands=poseFor({speed:3.15,depth:2},0,rate);
+ close(pos(hands,'handL')[2],pos(hands,'handR')[2],.06);
+}
+const land={speed:5,swim:false,ground:false};
+const ascent=poseFor({...land,vy:5}),fall=poseFor({...land,vy:-5});
+assert.ok(Math.abs(pos(fall,'footR')[2]-pos(ascent,'footR')[2])>.15);
+const runner={...land,vx:0,vz:-5,vy:0,x:0,y:1.7,z:0,ground:true};
+for(let i=0;i<7;i++)fall.update(runner,1/60,()=>0);
+assert.ok(pos(fall,'waist')[1]<pos(poseFor(runner),'waist')[1]-.04);
+console.log('Passed heading invariance, swimming, treading, dive, ascent, jump and landing.');

@@ -33,7 +33,7 @@ function nearHeight(x,z){
  return s[k]+(s[k+t]-s[k])*(top?a:1-a)+(s[k+t*49]-s[k])*(top?b:1-b);
 }
 function createView(){
- let third=true,distance=3.05,zoom=3.05,show=true;
+ let focusDrop=.48,third=true,distance=3.05,zoom=3.05,show=true;
  const updateHUD=()=>document.body.classList.toggle('third',third);
  updateHUD();
  function toggle(){third=!third;updateHUD()}
@@ -41,7 +41,8 @@ function createView(){
  function camera(p,f,dt){
   const first=[p.x,p.y+(active?Math.sin(travel*1.5)*Math.min(speed*.004,.035):0),p.z];
   if(!third){show=false;return first}
-  const focus=[p.x,p.y-(p.swim?.04:.48),p.z];
+  focusDrop=W.mix(focusDrop,p.swim?.14:.48,1-Math.exp(-dt*10));
+  const focus=[p.x,p.y-focusDrop,p.z];
   // Stop the boom before terrain, trunks, boulders and pillars. Ease back
   // to the preferred distance once the camera clears the obstruction.
   let limit=zoom;

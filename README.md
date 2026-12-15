@@ -2,6 +2,18 @@
 
 [Explore VERDANT](https://girikshitk.github.io/VERDANT/) in a WebGL 2 browser, or download and open `index.html` to play offline. The landscape, plants, weather and sound are generated locally.
 
+## 3.1 — Player movement
+
+[Watch the run, jump and dive](docs/motion-3.1.mp4) · [Try the coast](https://girikshitk.github.io/VERDANT/?coast)
+
+Hold **W** to wade in and start swimming. Stop moving to tread water. Hold **Q** to dive, then keep moving for a two-arm underwater stroke. Release **Q** to float up or hold **Space** to rise faster. Use **V** to watch the explorer in third person.
+
+On land, the explorer shifts weight at rest, rolls from heel to toe, leans into turns and lifts the knees higher in the shallows. Jump posture follows vertical speed and the knees absorb the landing. In water, the hips now pitch along the direction of travel. A shoulder roll and alternating kicks drive the surface crawl. The camera eases between walking and swimming heights.
+
+The [Trail scout](docs/VERDANT-Trail-Scout.glb) and [base character](docs/VERDANT-Player.glb) share a 17-joint skeleton, attachment points and ten sample clips. Both files include Idle, Walk, Sprint, Jump, Wade, Tread, Swim, Dive, Underwater and Ascend. The game computes each pose from movement, water depth and ground height. The GLBs are editable references and do not load during play.
+
+The clip follows a scripted camera at fixed simulation steps in Chromium. Run `node tests/player.cjs` to check pose orientation, sockets and transitions, and `node tests/water.cjs` to check buoyancy and diving.
+
 ## 3.0 — Kelp Coast
 
 [Start on the beach](https://girikshitk.github.io/VERDANT/?coast) · [Watch a dive](docs/coast-3.0.mp4)
@@ -20,7 +32,7 @@ The preview uses fixed simulation steps captured in Chromium with software WebGL
 
 ## 2.9 — Trail scout and landscape update
 
-Choose **Outfit** in the pause menu to switch between Trail scout and the original base character. The jacket, scarf, leather satchel, trousers and boots follow the same skeleton. Switching outfits reuses the two mesh buffers. The [Trail scout GLB](docs/VERDANT-Trail-Scout.glb) includes seven editable mesh groups and five animation clips.
+Choose **Outfit** in the pause menu to switch between Trail scout and the original base character. The jacket, scarf, leather satchel, trousers and boots follow the same skeleton. Switching outfits reuses the two mesh buffers. The [Trail scout GLB](docs/VERDANT-Trail-Scout.glb) includes seven editable mesh groups and ten animation clips.
 
 Trees vary in twist, lean, spread and taper. The seed fixes each shape across detail levels and shadow passes. Distant trees retain their main branch and crown positions with fewer polygons. The terrain shader projects brush marks onto cliffs, layers rock seams and adds wind ridges to sand and snow. Fine relief fades into the distance.
 
@@ -59,7 +71,7 @@ The explorer has a 17-joint rig and original procedural animations for breathing
 
 ### Making clothes and accessories
 
-[Download the rigged GLB](docs/VERDANT-Player.glb) for Blender. It includes the bind pose, vertex colours, separate body, hair and boxer brief meshes, five sample actions and named attachment points. The browser builds the mesh locally from [avatar.js](src/avatar.js). It doesn't load this reference file during play.
+[Download the rigged GLB](docs/VERDANT-Player.glb) for Blender. It includes the bind pose, vertex colours, separate body, hair and boxer brief meshes, ten sample actions and named attachment points. The browser builds the mesh locally from [avatar.js](src/avatar.js). It doesn't load this reference file during play.
 
 - Keep the original scale in metres. The in-game bind pose uses Y up and faces −Z.
 - For fitted clothes, preserve joint names and use up to two bone influences per vertex. The shader blends the two corresponding matrices from `avatar.palette`. The generated mesh has separate index ranges in `avatar.parts`.

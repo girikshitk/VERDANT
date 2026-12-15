@@ -228,8 +228,13 @@ const Avatar=(()=>{
  function rig(){
   const palette=new Float32Array(joints.length*16),bones={};
   for(const [i,key] of joints.entries())bones[key]=palette.subarray(i*16,i*16+16);
-  let facing=0,phase=0,pace=0,run=0,air=0,swim=0,clock=0;
-  function reset(yaw){facing=yaw;phase=pace=run=air=swim=clock=0}
+  let facing,phase,stroke,pace,run,air,swim,clock,turn,wade,dive,vertical,under;
+  let swimTarget,wasGrounded,lastVy,lead,landing;
+  function reset(yaw){
+   facing=yaw;lead=1;wasGrounded=true;
+   swimTarget=phase=stroke=pace=run=air=swim=clock=turn=wade=dive=vertical=under=lastVy=landing=0;
+  }
+  reset(0);
   function bend(key,parent,x,y,z,rx,ry=0,rz=0){
    bones[key].set(matMul(bones[parent],pivot(rotation(rx,ry,rz),x,y,z)));
   }
@@ -239,51 +244,112 @@ const Avatar=(()=>{
    return m;
   }
   function update(p,dt,height){
-   const {sin,cos,acos,atan2,hypot,exp}=Math;
-   const ease=1-exp(-dt*13),speed=hypot(p.vx,p.vz);
+   const {sin,cos,acos,atan2,hypot,exp}=Math,{S,mix,clamp}=W;
+   const ease=rate=>1-exp(-dt*rate);
+   const speed=hypot(p.vx,p.vz),vy=p.vy||0;
    clock+=dt;
-   if(speed>.05){
+   let heading=0;
+   if(speed>.06){
     const diff=atan2(-p.vx,-p.vz)-facing;
-    facing+=atan2(sin(diff),cos(diff))*(1-exp(-dt*16));
+    heading=atan2(sin(diff),cos(diff));
+    facing+=clamp(heading*ease(16-7*swim),-13*dt,13*dt);
    }
-   pace+=(Math.min(1,speed/2.3)-pace)*ease;
-   run+=(W.S(5.1,8.5,speed)-run)*ease;
-   swim+=((p.swim?1:0)-swim)*ease;
-   air+=((!p.ground&&!p.swim?1:0)-air)*(1-exp(-dt*18));
-   phase+=dt*(Math.min(1,speed/3)*(9.9+run*3.75)*(1-swim)+swim*(3.1+1.75*pace));
-   const stride=pace*(1-air)*(1-swim),breath=sin(clock*2.16),wave=cos(phase);
-   const bank=wave*stride,lean=.075*stride+.22*run+1.10*swim*pace;
-   const idle=1-Math.min(1,pace+air+swim);
-   const bob=.005*breath-.018*idle-stride*(.051+.035*cos(2*phase))-.058*air-.033*run+swim*(.16*pace+.032*sin(phase*2));
-   const rest=idle*(.015+.014*sin(clock*1.09));
-   const y=p.y-1.7,hip=.951,tilt=.68*swim*pace;
-   bones.hips.set(pivot(rotation(-tilt,facing,0),0,hip,0,p.x,y+bob,p.z));
-   bend('spine','hips',0,1.01,0,-lean*.6+tilt,-bank*.10+rest,.026*bank+rest);
-   bend('chest','spine',0,1.26,0,-lean*.4+.012*breath,-bank*.11+.19*swim*pace*wave,.016*bank);
-   bend('neck','chest',0,1.52,0,lean*.4,.046*sin(clock*.91)*(1-pace));
-   bend('head','neck',0,1.643,0,lean*.48+.014*breath,-rest+.044*sin(clock*.91)*(1-pace));
+   turn=mix(turn,clamp(heading*1.6,-1,1),ease(10));
+   const moving=Math.min(1,speed/2.25);
+   pace=mix(pace,moving,ease(moving>pace?14:10));
+   run=mix(run,S(5.1,8.5,speed),ease(10));
+   wade=mix(wade,p.wading?S(.08,1.22,1.7+p.depth):0,ease(10));
+   // Ease both ends of the transition when the water reaches chest height.
+   swimTarget=mix(swimTarget,p.swim?1:0,ease(15));
+   swim=mix(swim,swimTarget,ease(15));
+   under=mix(under,p.swim?S(-.24,.48,p.depth||0):0,ease(9));
+   vertical=mix(vertical,p.swim?clamp(vy/2.9,-1,1):0,ease(6));
+   dive=mix(dive,p.swim?S(.32,2.4,-vy):0,ease(7));
+   air=mix(air,!p.ground&&!p.swim?1:0,ease(p.ground?26:15));
+   const flight=air*(1-swim),land=(1-air)*(1-swim);
+   // At mid-stance the ankle travels backwards at the player's ground speed.
+   // Ease into a final half step when braking rather than freezing mid-swing.
+   const cadence=10.8+2.85*run-2.35*wade;
+   phase+=dt*cadence*Math.max(Math.min(1,speed/3.6),pace*.52)*land;
+   stroke+=dt*(3.35+1.44*pace+.83*S(3.15,4.3,speed)-.88*under);
+   if(wasGrounded&&!p.ground)lead=sin(phase)>0?-1:1;
+   if(!wasGrounded&&p.ground)landing=S(1.5,6.2,-lastVy)*(1-swim);
+   lastVy=vy;wasGrounded=p.ground;
+   const compression=landing*landing*(1-landing)*6.75;
+   landing=Math.max(0,landing-dt/.31);
+   const rise=p.ground?0:S(-4.2,5.2,vy),tuck=p.ground?0:1-S(1.1,5.6,Math.abs(vy));
+   const stride=pace*land,breath=sin(clock*2.16),weight=sin(clock*1.19)*(1-pace)*land;
+   const bank=sin(phase)*stride,drive=pace*(1+.38*run);
+   // While diving, tip into the descent even without horizontal input.
+   const glide=Math.max(pace,dive);
+   const pitch=glide*(1.33+.19*under-.53*vertical)+.14*(1-glide);
+   const roll=.31*pace*(1-under)*sin(stroke+.45);
+   const lean=land*(.10*drive+.13*run+.24*compression)+flight*(.12+.24*tuck)+swim*pitch;
+   const tilt=.42*lean*(1-swim)+swim*(pitch-.14*glide);
+   const bob=.005*breath-.019*(1-pace)-stride*(.044+.05*run+(.04+.035*run)*cos(2*phase))
+     -.14*compression-.032*flight+swim*(.064*glide+.032*sin(stroke*2));
+   const shift=.027*stride*cos(phase)+.024*weight;
+   const y=p.y-1.7,hip=.951;
+   // Turn in world space, then pitch in character space on every heading.
+   const root=matMul(rotation(0,facing,0),rotation(-tilt,0,.021*weight+.11*turn*pace));
+   bones.hips.set(pivot(root,0,hip,0,p.x+shift*cos(facing),y+bob,p.z-shift*sin(facing)));
+   const twist=.18*bank+swim*roll;
+   bend('spine','hips',0,1.01,0,(tilt-lean)*.55,twist*.45,.024*weight-.028*bank);
+   bend('chest','spine',0,1.26,0,(tilt-lean)*.45+.016*breath,twist*.55,.026*turn);
+   const look=lean*(.81-.36*under);
+   bend('neck','chest',0,1.52,0,look*.46,-.38*twist+.16*turn);
+   bend('head','neck',0,1.643,0,look*.54+.015*breath,-.46*twist+.27*turn+.083*land*(1-pace)*sin(clock*.91),-.055*turn);
    for(const [s,side] of [[-1,'L'],[1,'R']]){
-    const step=phase+(s<0?Math.PI:0),swing=Math.max(0,-sin(step)),x=s*.104;
-    // Two-link leg IK keeps the planted sole on the local rendered triangle.
-    const forward=(.32+.13*run)*cos(step)*stride+.061*s*(1-pace);
-    const floor=height(p.x+x*cos(facing)-forward*sin(facing),p.z-x*sin(facing)-forward*cos(facing));
-    const lift=W.clamp(floor-y,-.18,.18)*(1-air)*(1-swim)+stride*swing*(.16+.18*run);
+    const step=phase+(s<0?Math.PI:0),x=s*.104,front=-sin(step),swing=Math.max(0,-cos(step));
+    const trailing=S(-.15,.86,-front);
+    const forward=(.46+.13*run-.16*wade)*front*pace+.059*s*(1-pace);
+    const footX=p.x+(x+shift)*cos(facing)-forward*sin(facing);
+    const footZ=p.z-(x+shift)*sin(facing)-forward*cos(facing);
+    const floor=land>.01?height(footX,footZ):y;
+    const toeY=land>.01?height(footX-.18*sin(facing),footZ-.18*cos(facing)):floor;
+    const grade=clamp(atan2(toeY-floor,.18),-.48,.48);
+    // Heel strike, planted sole, toe push and a bent-knee recovery.
+    const toe=pace*(.18*S(.42,.96,front)-(.67+.34*run)*trailing);
+    const lift=clamp(floor-y,-.24,.23)+pace*swing*(.20+.15*run+.13*wade+.12*trailing)
+      +Math.max(-.178*toe,.05*toe);
     const down=hip+bob-.084-lift,reach=Math.min(.8668,hypot(down,forward));
-    const knee=acos(W.clamp((reach*reach-.446**2-.421**2)/(2*.446*.421),-1,1));
+    const knee=acos(clamp((reach*reach-.446**2-.421**2)/(2*.446*.421),-1,1));
     const thigh=atan2(forward,down)+atan2(.421*sin(knee),.446+.421*cos(knee));
-    const airborne=air+swim;
-    const thighX=thigh*(1-airborne)+air*(.5+s*.39)+swim*(.12-1.22*pace+.24*cos(step+phase));
-    const shinX=-knee*(1-airborne)-air*(.84-s*.22)-swim*(.54-.28*pace+.21*sin(step+phase));
-    bend('thigh'+side,'hips',x,hip,0,thighX+tilt,0,s*(.024+.05*swim));
+    const leading=s===lead?1:0;
+    const jumpThigh=.26+(leading-.5)*(.32+.97*rise)+.48*tuck;
+    const jumpKnee=.29+.48*rise+.55*tuck+.46*(1-leading)*rise;
+    const kick=2*stroke+(s<0?Math.PI:0),scull=stroke+(s<0?Math.PI:0);
+    const fin=mix(.32+.30*cos(scull),-pitch+.14+.22*cos(kick),glide);
+    const fold=mix(.81+.27*sin(scull),.22+.19*sin(kick-.73),glide);
+    const thighX=land*thigh+flight*jumpThigh+swim*fin;
+    const shinX=-land*knee-flight*jumpKnee-swim*fold;
+    bend('thigh'+side,'hips',x,hip,0,thighX+tilt,0,s*(.024+.15*swim*(1-glide)));
     bend('shin'+side,'thigh'+side,x,.505,0,shinX);
-    bend('foot'+side,'shin'+side,x,.084,0,-thighX-shinX-.48*stride*swing-.54*air-.9*swim,s*.1);
-    const armSwing=-s*wave*stride*(.59+.37*run)+s*idle*(.09+.026*sin(clock*1.53));
-    // Scull at rest, then extend one arm while the other pulls back.
-    const stroke=swim*(.36+.8*pace+(.38+1.12*pace)*cos(step));
-    bend('arm'+side,'chest',s*.214,1.453,0,armSwing-.14-.31*run+.23*air+stroke,0,
-     s*(.018+.018*breath+.41*air+swim*(.98-.35*pace+.49*sin(step))));
-    bend('forearm'+side,'arm'+side,s*.269,1.161,.008,.14+.28*stride+.82*run+.4*air+swim*(.48-.34*cos(step)));
-    bend('hand'+side,'forearm'+side,s*.301,.89,-.044,.02,0,-s*.08);
+    const ankle=land*(toe+grade*(1-swing))-flight*(.2+.57*rise)-swim*(.76+glide*(pitch-.36)+.085*sin(kick));
+    bend('foot'+side,'shin'+side,x,.084,0,ankle-thighX-shinX,s*.09);
+
+    // Opposite arm leads the stride. Elbows fold toward the chest on the drive.
+    const pump=sin(step-.14)*pace;
+    let arm=land*(-.17-.2*run+pump*(.62+.36*run)+s*.096*(1-pace)-.37*compression)
+      +flight*(.41+(1-2*leading)*.62*rise-.56*tuck);
+    let elbow=land*(.21+.39*pace+.64*run+.22*pump)+flight*(.34+.55*rise);
+    let spread=land*(.035+.052*pace+.022*breath+.24*wade+.27*compression)+flight*(.38+.67*(1-rise));
+    let sweep=0;
+    if(swim>.001){
+     // Reach, catch, pull and recover. On descent the arms sweep together,
+     // with a long forward glide. At rest the hands scull to either side.
+     const reach=.5+.5*cos(scull),recovery=Math.max(0,-sin(scull));
+     const extension=S(-.83,.46,cos(stroke));
+     const crawl=3.03*reach-.13,breast=.53+2.46*extension;
+     const draw=1-extension;
+     arm+=swim*mix(.52+.39*cos(scull),mix(crawl,breast,under),glide);
+     elbow+=swim*mix(.75+.24*sin(scull),mix(.16+.92*sin(scull)**2,.13+1.16*draw,under),glide);
+     spread+=swim*mix(.89+.19*sin(scull),mix(.12+1.14*recovery+.17*(1-reach),.055+.82*draw,under),glide);
+     sweep=swim*glide*mix(-.92*recovery,.42*draw*sin(stroke),under);
+    }
+    bend('arm'+side,'chest',s*.214,1.453,0,arm,s*sweep,s*spread);
+    bend('forearm'+side,'arm'+side,s*.269,1.161,.008,elbow);
+    bend('hand'+side,'forearm'+side,s*.301,.89,-.044,.036-.13*pump+.21*swim*sin(scull),0,-s*.08);
    }
   }
   return {palette,reset,update,socket,state:()=>swim>.5?'swim':air>.5?'jump':run>.5?'sprint':pace>.1?'walk':'idle'};
