@@ -39,7 +39,7 @@ function meshRadius(a){
 
 // One staging array per model and detail level. Reuse them across frames
 // and across camera passes, so cost scales with visible plants.
-function createPropRenderer(gl,models,attrs){
+function createPropRenderer(gl,models,attrs,hidden=()=>false){
  const groups=[];
  function group(model,count,type){
   const vao=gl.createVertexArray(),buffer=gl.createBuffer();
@@ -86,6 +86,7 @@ function createPropRenderer(gl,models,attrs){
     const radius=models[m.type].radius*m.scale*(full.tree?1.22:1);
     for(let i=0;i<m.words.length;i+=5){
      const x=m.xyz[i],y=m.xyz[i+1],z=m.xyz[i+2];
+     if((m.type===14||m.type===51)&&hidden(m.type,x,z))continue;
      const d2=(x-eye[0])**2+(z-eye[2])**2;
      if(full.small&&(d2>=range*range||full.aquatic>1&&d2>=32*32))continue;
      if(!frustum.intersects(x,y,z,radius))continue;
