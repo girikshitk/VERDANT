@@ -1,6 +1,6 @@
 // Ground cover lives in a small ring around the player. All roots stay in world
 // space. A tile is built once on entry and discarded when it leaves the ring.
-function createMeadow(gl, W) {
+function createMeadow(gl, W, hidden=()=>false) {
  const tileSize=8, mapSize=256, span=64, tiles=new Map();
  const petals=[];
  const map=new Uint8Array(mapSize*mapSize*2);
@@ -82,18 +82,19 @@ function createMeadow(gl, W) {
     }
    }
  }
- function updateMap(chunks,cx,cz){
+ function updateMap(chunks,cx,cz,revision){
   const near=[];
   for(const ch of chunks.values()){
    if(ch.ground&&Math.abs(ch.cx*128+64-cx)<96&&Math.abs(ch.cz*128+64-cz)<96)near.push(ch);
   }
-  const key=cx+','+cz+':'+near.map(c=>c.cx+','+c.cz).join('/');
+  const key=cx+','+cz+':'+revision+':'+near.map(c=>c.cx+','+c.cz).join('/');
   if(mapKey===key)return;
   mapKey=key;origin=[cx-span/2,cz-span/2,1/span];map.fill(0);petals.length=0;
   for(const ch of near){
    const s=ch.ground.stamps;
    for(let i=0;i<s.length;i+=5){
     const x=s[i],z=s[i+1],r=s[i+2],type=s[i+3];
+    if((type===14||type===51)&&hidden(type,x,z))continue;
     if(Math.abs(x-cx)>40||Math.abs(z-cz)>40)continue;
     stamp(x,z,r,0,r>.7?245:134);
     if(type===2){
@@ -198,7 +199,7 @@ function createMeadow(gl, W) {
   if(lastGrid===grid)return;
   lastGrid=grid;
   const n=Math.ceil((range+4)/8),extent=n+2;
-  updateMap(chunks,cx*8,cz*8);
+  updateMap(chunks,cx*8,cz*8,revision);
   for(const [key,t] of tiles){
    const limit=t.outer?extent:n;
    if(t.tx<cx-limit||t.tx>=cx+limit||t.tz<cz-limit||t.tz>=cz+limit){
