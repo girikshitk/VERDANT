@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const ctx=vm.createContext({});for(const name of ['world','visibility','inventory'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8'),ctx);
+const I=vm.runInContext('Inventory',ctx),s=I.state();
+assert.equal(s.slots.length,10);assert.equal(s.capacity(),500);
+assert.ok(s.pick({type:14,x:0,z:-2}));assert.equal(s.pick({type:14,x:0,z:-2}),false);assert.ok(s.hidden(14,0,-2));assert.ok(s.pick({type:51,x:1,z:-2}));assert.equal(s.count(),6);assert.ok(s.move(0,1));assert.equal(s.slots[1],6);s.reset();
+for(let i=0;i<100;i++)assert.ok(s.pick({type:51,x:i,z:0}));
+assert.equal(s.count(),500);assert.equal(s.pick({type:14,x:999,z:0}),false);assert.equal(s.hidden(14,999,0),false);s.reset();
+const batch=ctx.instanceData(ctx.World.packInstances([0,0,-2,1,1,0,1,0,0,-4,1,1,0,1]),14),chunks=new Map([['0,-1',{props:[batch]}]]);
+const aim=()=>I.target(chunks,[0,.32,0],[0,0,-1],s.hidden,()=>false);
+assert.equal(aim().z,-2);assert.equal(I.target(chunks,[0,.32,0],[0,0,1],s.hidden,()=>false),null);assert.equal(I.target(chunks,[0,.32,0],[0,0,-1],s.hidden,()=>true),null);assert.ok(s.pick(aim()));assert.equal(aim(),null);
+const cluster=ctx.instanceData(ctx.World.packInstances([0,0,-2,1,1,0,1]),51);chunks.set('0,-1',{props:[cluster]});assert.equal(I.target(chunks,[.85,.68,0],[0,0,-1],s.hidden,()=>false).count,5);
+console.log('Passed inventory capacity, duplicate prevention, stack transfer, range, occlusion and cluster targeting.');
