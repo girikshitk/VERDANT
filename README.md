@@ -2,6 +2,10 @@
 
 [Explore VERDANT](https://girikshitk.github.io/VERDANT/) in a WebGL 2 browser, or download and open `index.html` to play offline. The landscape, plants, weather and sound are generated locally.
 
+## 3.2 — Field collection
+
+Press **V** to switch to first person, approach an ordinary mushroom or giant mushroom cluster, and aim at it within 3.1 m. The crosshair becomes a small circular E prompt. Press **E** to collect one mushroom (five for a giant cluster). Fungal logs remain decorative. Press **I** to open/close the ten-slot inventory; 1–0 selects the matching hotbar slot, and inventory stacks can be moved by clicking or dragging. Stacks hold up to 50 mushrooms. A full inventory prevents pickup. Collected objects stay absent across chunk reloads and detail changes in the current world session; changing seed or reloading resets collection. The inventory pauses movement and frees the mouse.
+
 ## 3.1 — Player movement
 
 [Watch the run, jump and dive](docs/motion-3.1.mp4) · [Try the coast](https://girikshitk.github.io/VERDANT/?coast)
