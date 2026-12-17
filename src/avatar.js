@@ -278,7 +278,8 @@ const Avatar=(()=>{
    const compression=landing*landing*(1-landing)*6.75;
    landing=Math.max(0,landing-dt/.31);
    const rise=p.ground?0:S(-4.2,5.2,vy),tuck=p.ground?0:1-S(1.1,5.6,Math.abs(vy));
-   const stride=pace*land,breath=sin(clock*2.16),weight=sin(clock*1.19)*(1-pace)*land;
+   if(p.ground&&!p.swim&&speed<.025&&pace<.012){pace=run=turn=air=swim=swimTarget=0;}
+   const stride=pace*land,idleStill=p.ground&&!p.swim&&speed<.025&&pace<.012&&air<.012;const breath=idleStill?0:sin(clock*2.16)*S(.012,.10,pace+air+swim),weight=0;
    const bank=sin(phase)*stride,drive=pace*(1+.38*run);
    // While diving, tip into the descent even without horizontal input.
    const glide=Math.max(pace,dive);
@@ -288,7 +289,7 @@ const Avatar=(()=>{
    const tilt=.42*lean*(1-swim)+swim*(pitch-.14*glide);
    const bob=.005*breath-.019*(1-pace)-stride*(.044+.05*run+(.04+.035*run)*cos(2*phase))
      -.14*compression-.032*flight+swim*(.064*glide+.032*sin(stroke*2));
-   const shift=.027*stride*cos(phase)+.024*weight;
+   const shift=.027*stride*cos(phase);
    const y=p.y-1.7,hip=.951;
    // Turn in world space, then pitch in character space on every heading.
    const root=matMul(rotation(0,facing,0),rotation(-tilt,0,.021*weight+.11*turn*pace));
@@ -298,7 +299,7 @@ const Avatar=(()=>{
    bend('chest','spine',0,1.26,0,(tilt-lean)*.45+.016*breath,twist*.55,.026*turn);
    const look=lean*(.81-.36*under);
    bend('neck','chest',0,1.52,0,look*.46,-.38*twist+.16*turn);
-   bend('head','neck',0,1.643,0,look*.54+.015*breath,-.46*twist+.27*turn+.083*land*(1-pace)*sin(clock*.91),-.055*turn);
+   bend('head','neck',0,1.643,0,look*.54+.015*breath,-.46*twist+.27*turn,-.055*turn);
    for(const [s,side] of [[-1,'L'],[1,'R']]){
     const step=phase+(s<0?Math.PI:0),x=s*.104,front=-sin(step),swing=Math.max(0,-cos(step));
     const trailing=S(-.15,.86,-front);
