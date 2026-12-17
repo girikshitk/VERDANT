@@ -2,6 +2,10 @@
 
 [Explore VERDANT](https://girikshitk.github.io/VERDANT/) in a WebGL 2 browser, or download and open `index.html` to play offline. The landscape, plants, weather and sound are generated locally.
 
+## 3.4 — Foraging
+
+Aim at small vegetation in first person and press E. Bushes always yield two Fiber and have a deterministic 20% chance per bush of one Wild Berry. Select berries using 1–0 and press F, or use Eat berry in the inventory. Eating consumes an item; health, hunger and potion/spell mechanics are not implemented yet. Named botanical ingredients are reserved for future crafting and magic: Duskspike, Veilblossom, Moonfern, Sunpetal, Emberbloom, Thornleaf, Mistlily, Tidekelp, Starheath and Glowmoss. Item stacks are typed and capped at 50, with atomic pickup and slot swapping. Background grass carpet and trees remain decorative. Idle ground pose settles without continuous weight shifts or head turning.
+
 ## 3.3 — Local navigation
 
 The north-up minimap shows 256 metres of actual seeded terrain, including water, biome colours and elevation shading. The player arrow follows camera heading. A bounded 64 m tile cache incrementally samples terrain at 4 m intervals; it uses Canvas 2D, not another WebGL scene. Landscape details, time, FPS, region count and distance are grouped at the top left. Compass and inventory controls are unchanged.
