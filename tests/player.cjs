@@ -108,3 +108,16 @@ const runner={...land,vx:0,vz:-5,vy:0,x:0,y:1.7,z:0,ground:true};
 for(let i=0;i<7;i++)fall.update(runner,1/60,()=>0);
 assert.ok(pos(fall,'waist')[1]<pos(poseFor(runner),'waist')[1]-.04);
 console.log('Passed heading invariance, swimming, treading, dive, ascent, jump and landing.');
+
+// A settled grounded avatar must not wiggle, even on a slope.
+const still=A.rig(),standing={x:0,y:1.7,z:0,vx:0,vz:0,vy:0,ground:true,swim:false,depth:0};
+const grade=(x,z)=>.25*x-.34*z;
+for(let i=0;i<120;i++)still.update(standing,1/60,grade);
+let settled=still.palette.slice();
+for(let i=0;i<120;i++)still.update(standing,1/60,grade);
+assert.deepEqual(still.palette,settled);
+standing.vz=-5;for(let i=0;i<90;i++)still.update(standing,1/60,grade);
+standing.vz=0;for(let i=0;i<180;i++)still.update(standing,1/60,grade);
+settled=still.palette.slice();for(let i=0;i<120;i++)still.update(standing,1/60,grade);
+assert.deepEqual(still.palette,settled);
+console.log('Passed stable grounded idle at spawn and after walking.');
