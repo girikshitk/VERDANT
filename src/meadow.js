@@ -94,7 +94,7 @@ function createMeadow(gl, W, hidden=()=>false) {
    const s=ch.ground.stamps;
    for(let i=0;i<s.length;i+=5){
     const x=s[i],z=s[i+1],r=s[i+2],type=s[i+3];
-    if((type===14||type===51)&&hidden(type,x,z))continue;
+    if(hidden(type,x,z))continue;
     if(Math.abs(x-cx)>40||Math.abs(z-cz)>40)continue;
     stamp(x,z,r,0,r>.7?245:134);
     if(type===2){
