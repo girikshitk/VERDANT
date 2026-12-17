@@ -84,3 +84,6 @@ body.inventory-open #crosshair,body.inventory-open #hotbar,body.inventory-open #
 #profile{top:auto;right:auto;left:32px;bottom:120px;max-width:calc(100vw - 64px)}
 @media(max-width:890px){#mapHud{right:14px;top:15px;width:clamp(110px,18vw,150px)}.compass{width:34vw}.location{max-width:31vw}}
 @media(max-width:600px){.location{top:15px;left:16px;max-width:calc(100vw - 158px)}.location h2{font-size:17px}.location .bottom{font-size:10px;gap:5px;margin-top:6px}.compass{top:128px;width:44vw;left:50%}#mapHud{width:116px}#profile{left:16px;max-width:calc(100vw - 32px)}}
+
+.location #profile{position:static;display:block;width:max-content;max-width:100%;white-space:pre-wrap;margin-top:10px;padding:8px 10px;font-size:10px}
+.location #profile[hidden]{display:none}
