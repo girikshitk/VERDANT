@@ -143,6 +143,28 @@ console.log('Passed analog movement, combined input speed limit and release.');
 assert.equal(trail.details.length,trail.vertices.length/12);
 assert.ok(trail.parts.sword.count>0&&trail.parts.wand.count>0&&trail.parts.spark.count>0);
 const camera=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+// Shoulder rings blend between the arm and chest. A zero matrix on
+// either joint stretches the sleeve toward world origin in first person.
+const movedCamera=camera.slice();
+movedCamera.set([262,76,-236],12);
+for(const mesh of [A.build(),trail]){
+ const {vertices,indices,parts}=mesh;
+ const start=(parts.sleeveR||parts.armR).first;
+ const used=new Set();
+ for(const idx of indices.subarray(start)){
+  const k=idx*12+9,w=vertices[k+2];
+  if(w<1)used.add(vertices[k]);
+  if(w>0)used.add(vertices[k+1]);
+ }
+ const fp=rig.firstPerson(movedCamera,2.1);
+ for(const joint of used){
+  assert.equal(fp[16*joint+15],1,'Missing first-person transform for '+A.joints[joint]);
+ }
+ const block=name=>fp.slice(16*A.joints.indexOf(name),16*(A.joints.indexOf(name)+1));
+ assert.deepEqual(block('chest'),block('armR'));
+}
+console.log('Passed first-person shoulder and equipment weights for both outfits.');
+
 const floor=()=>0,actor={...standing,yaw:0};
 const poses=[];
 for(const weapon of ['fist','sword','wand']){

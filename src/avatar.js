@@ -591,6 +591,10 @@ const Avatar=(()=>{
   // First-person view uses the same mesh, grip and action clock. Position
   // the wrist in camera space so the elbow stays below the field of view.
   const first=new Float32Array(palette.length);
+  // Shoulder vertices share chest weights with the third-person mesh.
+  // In the hand-only pass the whole sleeve follows the camera-space arm.
+  const armOffsets=['chest','armR','forearmR'].map(name=>joints.indexOf(name)*16);
+  const handOffset=joints.indexOf('handR')*16;
   function firstPerson(camera,aspect){
    const {sin,cos}=Math;
    const slash=weapon==='sword',punch=weapon==='fist';
@@ -605,7 +609,8 @@ const Avatar=(()=>{
    const wrist=matMul(h,pivot(rotation(0,0,0),0,0,0,.301,.89,-.044));
    const a=pivot(rotation(2.42-.36*hit,.14,-.38+.15*load-.38*finish),.301,.89,-.044,wrist[12]-.301,wrist[13]-.89,wrist[14]+.044);
    const arm=matMul(camera,a);
-   first.set(arm,14*16);first.set(arm,15*16);first.set(matMul(camera,h),16*16);
+   for(const offset of armOffsets)first.set(arm,offset);
+   first.set(matMul(camera,h),handOffset);
    return first;
   }
   function gesture(){
