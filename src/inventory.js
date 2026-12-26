@@ -53,6 +53,29 @@ const Inventory=(()=>{
   function eat(i=selected){let s=slots[i];if(s?.item!=='berry')return false;if(--s.count===0)slots[i]=null;eaten++;return true;}
   return {slots,hidden,capacity,canPick,pick,move,eat,eaten:()=>eaten,select:i=>{if(i>=0&&i<SIZE)selected=i},selected:()=>selected,reset(){slots.fill(null);removed.clear();selected=0;eaten=0},count:(item)=>slots.reduce((a,b)=>a+(b&&(!item||b.item===item)?b.count:0),0),removed:()=>removed.size};
  }
+ // Measure from the avatar's feet, never from the end of the camera boom.
+ // Test visibility from chest height and scan only chunks crossed by the reach.
+ function nearbyMushroom(chunks,player,hidden,blocked,reach=3.1){
+  const {x:px,y:py,z:pz}=player,feet=py-1.7;
+  let best=null,nearest=reach*reach;
+  for(let cz=Math.floor((pz-reach)/128);cz<=Math.floor((pz+reach)/128);cz++)
+   for(let cx=Math.floor((px-reach)/128);cx<=Math.floor((px+reach)/128);cx++){
+    const ch=chunks.get(cx+','+cz);if(!ch)continue;
+    for(const {type,xyz} of ch.props){
+     if(kinds[type]?.item!=='mushroom')continue;
+     for(let i=0;i<xyz.length;i+=5){
+      const x=xyz[i],y=xyz[i+1],z=xyz[i+2],dx=x-px,dz=z-pz;
+      const d2=dx*dx+dz*dz+(y-feet)**2;
+      if(d2>nearest||hidden(type,x,z))continue;
+      const chest=feet+1.15,dy=y+(type===51 ? .7 : .24)-chest,d=Math.hypot(dx,dy,dz);
+      if(d>0&&blocked([px,chest,pz],[dx/d,dy/d,dz/d],d))continue;
+      nearest=d2;
+      best={type,x,z,distance:Math.sqrt(d2),count:kinds[type].count,name:kinds[type].name};
+     }
+    }
+   }
+  return best;
+ }
  // Ray/ellipsoid intersection, in metres. Cap and stalk tested separately.
  function hit(eye,dir,x,y,z,rx,ry,rz,max){
   const a=[(eye[0]-x)/rx,(eye[1]-y)/ry,(eye[2]-z)/rz],b=[dir[0]/rx,dir[1]/ry,dir[2]/rz];
@@ -98,13 +121,34 @@ const Inventory=(()=>{
    if(interactive){e.addEventListener('click',()=>{if(armed>=0&&armed!==i){model.move(armed,i);armed=-1;}else{armed=model.slots[i]?i:-1;model.select(i);}refresh();});e.draggable=true;e.addEventListener('dragstart',ev=>{if(!model.slots[i]){ev.preventDefault();return;}ev.dataTransfer.setData('text/plain',String(i));});e.addEventListener('dragover',ev=>ev.preventDefault());e.addEventListener('drop',ev=>{ev.preventDefault();const text=ev.dataTransfer.getData('text/plain');if(!/^[0-9]$/.test(text))return;model.move(Number(text),i);armed=-1;refresh();});}
    parent.append(e);return e;});}
   const bars=slots(bar,false),cells=slots(grid,true);
-  function refresh(){for(let i=0;i<SIZE;i++)for(const e of [bars[i],cells[i]]){let s=model.slots[i],n=s?.count||0;let art=e.querySelector('.slot-art');if(art.dataset.item!==(s?.item||'')){art.dataset.item=s?.item||'';art.innerHTML=s?icon(s.item):'';}e.classList.toggle('filled',n>0);e.classList.toggle('selected',i===model.selected());e.classList.toggle('armed',e===cells[i]&&i===armed);e.querySelector('.slot-count').textContent=n?String(n):'';e.setAttribute('aria-label','Slot '+(i+1)+': '+(s?n+' '+items[s.item].name:'empty'));e.title=s?items[s.item].name+' · '+items[s.item].use:'';}count.textContent=model.count()+' items · '+model.slots.filter(Boolean).length+' / 10 slots';let s=model.slots[model.selected()];detail.textContent=s?items[s.item].name+' — '+items[s.item].use:'Select an item';eatBtn.hidden=s?.item!=='berry';}
-  function prompt(t,seed){let k=t?(model.canPick(t,seed)?'ready':'full'):'';let key=k+':'+(t?.name||'');if(key===aimKey)return;aimKey=key;aim.classList.toggle('interact',k==='ready');aim.classList.toggle('full',k==='full');aim.textContent=k==='ready'?'E':k==='full'?'×':'';label.textContent=t?(k==='full'?'Inventory full':t.name):'';aim.setAttribute('aria-label',k==='ready'?'Gather '+t.name:k==='full'?'Inventory full':'Aim');}
+  function refresh(){for(let i=0;i<SIZE;i++)for(const e of [bars[i],cells[i]]){let s=model.slots[i],n=s?.count||0;let art=e.querySelector('.slot-art');if(art.dataset.item!==(s?.item||'')){art.dataset.item=s?.item||'';art.innerHTML=s?icon(s.item):'';}e.classList.toggle('filled',n>0);e.classList.toggle('selected',i===model.selected());e.classList.toggle('armed',e===cells[i]&&i===armed);e.querySelector('.slot-count').textContent=n?String(n):'';e.setAttribute('aria-label','Slot '+(i+1)+': '+(s?n+' '+items[s.item].name:'empty'));e.title=s?items[s.item].name+' · '+items[s.item].use:'';}count.textContent=model.count()+' items · '+model.slots.filter(Boolean).length+' / 10 slots';let s=model.slots[model.selected()];detail.textContent=s?items[s.item].name+' — '+(s.item==='berry'&&doc.body.classList.contains('touch')?'Edible':items[s.item].use):'Select an item';eatBtn.hidden=s?.item!=='berry';}
+  const nearby=doc.getElementById('nearby'),nearbyName=doc.getElementById('nearbyName'),interact=doc.getElementById('interact');
+  function prompt(t,seed){
+   const ready=!!t&&model.canPick(t,seed),full=!!t&&!ready;
+   const mobile=doc.body.classList.contains('touch'),third=doc.body.classList.contains('third');
+   const key=[ready,t?.name,mobile,third].join(':');
+   if(key===aimKey)return;
+   aimKey=key;
+   const name=full?'Inventory full':t?.name||'';
+   const action=ready?'Pick up '+name:full?name:'Interact';
+   aim.classList.toggle('interact',ready);
+   aim.classList.toggle('full',full);
+   aim.textContent=ready?(mobile?'•':'E'):full?'×':'';
+   aim.setAttribute('aria-label',t?action:'Aim');
+   label.textContent=name;
+   nearby.hidden=mobile||!third||!t;
+   nearby.disabled=full;
+   nearbyName.textContent=action;
+   interact.setAttribute('aria-label',action);
+   interact.setAttribute('aria-disabled',String(!ready));
+   interact.querySelector('span').textContent=ready?'Pick up':full?'Full':'Interact';
+   interact.querySelector('strong').textContent=third&&t?t.name:'';
+  }
   function eat(){if(!model.eat())return false;refresh();notify('Ate Wild Berry');return true;}
   eatBtn.onclick=eat;
   function notify(message){toast.textContent=message;toast.classList.add('shown');clearTimeout(timeout);timeout=setTimeout(()=>toast.classList.remove('shown'),1500);}
   function show(open){panel.hidden=!open;armed=-1;prompt(null);refresh();}
   refresh();return {refresh,prompt,notify,show,eat};
  }
- return {state,target,ui,hit,kinds,items,loot};
+ return {state,target,nearbyMushroom,ui,hit,kinds,items,loot};
 })();

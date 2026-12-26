@@ -10,3 +10,27 @@ assert.equal(aim().z,-2);assert.equal(I.target(chunks,[0,.32,0],[0,0,1],s.hidden
 const cluster=ctx.instanceData(ctx.World.packInstances([0,0,-2,1,1,0,1]),51);chunks.set('0,-1',{props:[cluster]});assert.equal(I.target(chunks,[.85,.68,0],[0,0,-1],s.hidden,()=>false).count,5);
 for(const type of [10,44]){const b=ctx.instanceData(ctx.World.packInstances([0,0,-2,1,1,0,1]),type);chunks.set('0,-1',{props:[b]});assert.equal(I.target(chunks,[0,.5,0],[0,0,-1],s.hidden,()=>false).type,type);}
 console.log('Passed typed inventory, seeded berry drops, consumption, atomic capacity, and targeting.');
+
+// Third-person reach follows the feet, independent of camera position or aim.
+s.reset();
+const prop=(type,...points)=>ctx.instanceData(ctx.World.packInstances(points.flatMap(p=>[...p,1,1,0,1])),type);
+const scene=new Map([
+ ['-1,0',{props:[prop(14,[-1,0,0],[-1.5,6,0]),prop(10,[-.1,0,0])]}],
+ ['0,0',{props:[prop(51,[2,0,0]),prop(14,[3.2,0,0])]}]
+]);
+const player={x:0,y:1.7,z:0,yaw:Math.PI};
+const near=(block=()=>false)=>I.nearbyMushroom(scene,player,s.hidden,block);
+assert.equal(near().x,-1);
+assert.equal(near((eye,dir)=>dir[0]<0).type,51);
+assert.equal(near(()=>true),null);
+assert.ok(s.pick(near()));
+assert.equal(near().count,5);
+assert.ok(s.pick(near()));
+assert.equal(near(),null);
+assert.equal(s.count('mushroom'),6);
+player.x=3.2;
+assert.equal(near().type,14);
+s.slots.fill({item:'fiber',count:50});
+assert.equal(s.pick(near()),null);
+assert.equal(near().type,14);
+console.log('Passed proximity, nearest visible mushroom, chunk boundary, height, range, removal and full inventory.');

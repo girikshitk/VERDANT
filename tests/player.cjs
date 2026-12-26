@@ -53,7 +53,7 @@ vm.runInContext(read('water'),ctx);
 const controls=vm.createContext({W:ctx.World,time:0,wake:{update(){}},waterMotion:ctx.waterMotion,
  waterAt:(x,z)=>({floor:z*.15,level:-20,ice:false,depth:0}),
  active:true,player:{x:0,y:1.7,z:0,ground:true,vy:0,yaw:0},speed:0,travel:0,
- keys:new Set(['KeyW']),collision:()=>false,nearHeight:(x,z)=>z*.15,stream(){}});
+ touch:{x:0,forward:0},keys:new Set(['KeyW']),collision:()=>false,nearHeight:(x,z)=>z*.15,stream(){}});
 vm.runInContext('function movement(dt)'+movement,controls);
 for(let frame=0;frame<80;frame++){
  if(frame===40)controls.keys.add('ShiftLeft');
@@ -121,3 +121,19 @@ standing.vz=0;for(let i=0;i<180;i++)still.update(standing,1/60,grade);
 settled=still.palette.slice();for(let i=0;i<120;i++)still.update(standing,1/60,grade);
 assert.deepEqual(still.palette,settled);
 console.log('Passed stable grounded idle at spawn and after walking.');
+
+// A half-tilted stick walks at half speed. Combining inputs cannot boost it.
+controls.keys.clear();
+Object.assign(controls.player,{ground:true,vy:0,y:controls.player.z*.15+1.7});
+controls.touch.forward=.5;
+for(let i=0;i<90;i++)controls.movement(1/60);
+close(controls.speed,2.5);
+controls.touch.x=1;
+controls.keys.add('KeyW');
+for(let i=0;i<90;i++)controls.movement(1/60);
+close(controls.speed,5);
+controls.keys.clear();
+controls.touch.x=controls.touch.forward=0;
+controls.movement(1/60);
+close(controls.speed,0);
+console.log('Passed analog movement, combined input speed limit and release.');

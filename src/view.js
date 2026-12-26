@@ -34,11 +34,17 @@ function nearHeight(x,z){
 }
 function createView(){
  let focusDrop=.48,third=true,distance=3.05,zoom=3.05,show=true;
+ let fov=75,desiredFov=75;
  const updateHUD=()=>document.body.classList.toggle('third',third);
  updateHUD();
  function toggle(){third=!third;updateHUD()}
  function scroll(d){if(third)zoom=W.clamp(zoom+Math.sign(d)*.28,2.04,5.3)}
+ function touchZoom(delta){
+  if(third)scroll(delta);
+  else desiredFov=W.clamp(desiredFov+delta*6,39,93);
+ }
  function camera(p,f,dt){
+  fov=W.mix(fov,desiredFov,1-Math.exp(-dt*14));
   const first=[p.x,p.y+(active?Math.sin(travel*1.5)*Math.min(speed*.004,.035):0),p.z];
   if(!third){show=false;return first}
   focusDrop=W.mix(focusDrop,p.swim?.14:.48,1-Math.exp(-dt*10));
@@ -66,7 +72,7 @@ function createView(){
   }
   return eye;
  }
- return {camera,toggle,scroll,third:()=>third,visible:()=>show};
+ return {camera,toggle,scroll,touchZoom,fov:()=>third?75:fov,third:()=>third,visible:()=>show};
 }
 
 // Opt in only. Never wait on a timer query in the render loop.
