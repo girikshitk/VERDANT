@@ -1,5 +1,5 @@
 // A narrow desktop window alone must never enable the touch HUD.
-function createTouchControls({canvas,playing,look,interact,toggleCamera,zoom,inventory,modeChanged}){
+function createTouchControls({canvas,playing,look,interact,attack,toggleCamera,zoom,inventory,modeChanged}){
  const get=id=>document.getElementById(id);
  const panel=get('touchControls'),stick=get('joystick'),knob=get('stickKnob');
  const media=matchMedia('(pointer: coarse) and (hover: none)');
@@ -77,6 +77,7 @@ function createTouchControls({canvas,playing,look,interact,toggleCamera,zoom,inv
   button.addEventListener('click',e=>{if(!e.detail&&input.enabled&&playing())fn();});
  }
  action('interact',interact);
+ action('attack',attack);
  action('switchCamera',toggleCamera);
  action('zoomIn',()=>zoom(-1));
  action('zoomOut',()=>zoom(1));

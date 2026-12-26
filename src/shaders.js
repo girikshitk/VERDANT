@@ -30,6 +30,8 @@ layout(location=4)in vec4 scale;
 layout(location=5)in float yaw;
 layout(location=6)in float tint;
 layout(location=7)in vec3 joint;
+layout(location=8)in float avatarDetail;
+uniform vec3 gesture;
 uniform mat4 bones[17];
 uniform mat4 vp,lightVP;
 uniform int instanced,tree;
@@ -68,7 +70,28 @@ void main(){
  vColor=col.rgb;vHeight=p.y;vField=vec2(col.a,n.w);
  if(instanced==4){
   mat4 skin=bones[int(joint.x)]*(1.-joint.z)+bones[int(joint.y)]*joint.z;
-  q=(skin*vec4(p,1.)).xyz;
+  // Match secondary motion in the colour and shadow passes.
+  vField.x=0.;
+  if(avatarDetail==1.){
+   // Roll the four fingers around the grip, keeping the knuckles anchored.
+   float t=clamp((.81-p.y)/.082,0.,1.),a=4.55*t;
+   vec2 axis=vec2(cos(a),-sin(a));
+   float radius=.034+p.x-.307+.018*t*t*t;
+   q.xy=mix(p.xy,vec2(.277,.804)+radius*axis,gesture.x);
+   nn.xy=mix(nn.xy,mat2(axis,vec2(-axis.y,axis.x))*nn.xy,gesture.x);
+  }else if(avatarDetail==2.){
+   float tail=clamp((1.52-p.y)*3.2,0.,1.);
+   q.xz+=gesture.z*tail*vec2(.043*sin(time*8.-tail*3.),tail*(.15+.039*sin(time*13.-tail*4.)));
+  }else if(avatarDetail==3.){
+   vec3 center=vec3(.277,.804,-.59);
+   float t=gesture.y,release=smoothstep(.48,.93,t);
+   float a=t*4.6,cs=cos(a),sn=sin(a);
+   float pulse=smoothstep(.08,.45,t)*(1.-smoothstep(.8,1.,t));
+   q.xy=center.xy+mat2(cs,sn,-sn,cs)*(p.xy-center.xy)*pulse*(.74+release*2.6);
+   q.z=center.z+(p.z-center.z)*pulse-release*.48;
+   vField.x=1.;
+  }else if(avatarDetail==4.)vField.x=.42+.62*sin(gesture.y*3.14159);
+  q=(skin*vec4(q,1.)).xyz;
   nn=normalize(mat3(skin)*nn);
  }else if(instanced>=2){
   float t=n.x,angle=scale.x*6.28318,cs=cos(angle),sn=sin(angle);
@@ -281,7 +304,11 @@ void main(){
  lit+=vec3(.22,.067,.035)*c*dusk*(.45+max(dot(n,sun),0.));
  if(instanced==4){
   float rim=pow(1.-max(0.,dot(n,normalize(eye-vWorld))),3.);
-  lit+=c*(vec3(.138,.112,.105)+rim*vec3(.19,.23,.28))*(.45+.55*day);
+  // Broad painted light planes, cool silhouettes and bright spell facets.
+  float band=smoothstep(.26,.38,d)*sh*direct;
+  lit=mix(lit,c*(hemi*.64+sunTint*(.48*band+.08)),.22);
+  lit+=c*(vec3(.145,.117,.11)+rim*vec3(.29,.34,.39))*(.45+.55*day);
+  lit+=vField.x*c*vec3(.98,1.28,1.65);
  }else{
   vec3 offset=(vWorld-feet)*vec3(1.8,3.8,1.8);
   lit*=ao*(1.-.35*(1.-smoothstep(.0,1.,dot(offset,offset))));

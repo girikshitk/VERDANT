@@ -90,19 +90,22 @@ body.inventory-open #crosshair,body.inventory-open #hotbar,body.inventory-open #
 
 #aimName{position:absolute;top:calc(50% + 20px);left:50%;transform:translateX(-50%);color:#fff8df;font-size:12px;font-weight:600;text-shadow:0 1px 5px #000;white-space:nowrap}.third #aimName,body.inventory-open #aimName{display:none}.inventory-detail{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px;margin-top:12px;font-size:12px;color:#cdddc6}#eatBerry{border:1px solid #d8eab055;background:#d3e7a8;color:#1b2c1a;border-radius:6px;padding:7px 10px;font-weight:650;cursor:pointer}#eatBerry[hidden]{display:none}
 
-/* Desktop uses one contextual action, also clickable with mouse look locked. */
+/* Desktop gathering is keyboard only. Leave the canvas free for attacks. */
 #nearby:not([hidden]){
  position:absolute;bottom:116px;left:50%;transform:translateX(-50%);
  display:flex;align-items:center;gap:10px;padding:8px 14px 8px 9px;white-space:nowrap;
  border-radius:12px;background:#10231ee8;border:1px solid #f7ffda55;color:#f6fae9;
- box-shadow:0 3px 12px #10231e44;pointer-events:auto;cursor:pointer;
+ box-shadow:0 3px 12px #10231e44;pointer-events:none;
  font:600 13px system-ui;
 }
 #nearby kbd{font:700 12px system-ui;background:#d3e7a8;border-radius:6px;padding:5px 9px;color:#152a20}
-#nearby svg{width:16px;height:20px;fill:none;stroke:currentColor;stroke-width:1.45;opacity:.85}
-#nearby:enabled:hover{background:#213c30;border-color:#d3e7a8}
-#nearby:disabled{color:#ffda96;cursor:default}
-#nearby:disabled :is(kbd,svg){display:none}
+#nearby.full{color:#ffda96}
+#nearby.full kbd{display:none}
+#loadout{display:flex;gap:5px;margin:6px 0 16px;padding:4px;background:#07161170;border-radius:10px}
+#loadout button{flex:1;min-width:0;padding:10px 1px;border:none;border-radius:7px;background:transparent;color:#dcead4;font:600 12px system-ui;cursor:pointer}
+#loadout button:hover{background:#ffffff12}
+#loadout button[aria-pressed=true]{background:#d3e7a8;color:#18261a}
+.touch #loadout button{min-height:42px;font-size:11px}
 @media(max-height:610px){
  #nearby:not([hidden]){bottom:87px}
  body:not(.touch) #pickupToast{bottom:auto;top:22%}
@@ -158,7 +161,7 @@ body.inventory-open #crosshair,body.inventory-open #hotbar,body.inventory-open #
 #joystick,.touch-actions{
  position:absolute;bottom:var(--controls-y);
 }
-#joystick,#interact,#switchCamera,.touch-zoom{
+#joystick,#interact,#switchCamera,#attack,.touch-zoom{
  background:var(--glass);border:var(--rim);border-radius:100px;color:#f7f9ea;
  box-shadow:0 3px 15px #07161138,inset 0 1px 1px #fff1;
 }
@@ -177,7 +180,7 @@ body.inventory-open #crosshair,body.inventory-open #hotbar,body.inventory-open #
 }
 #joystick.held #stickKnob{background:#d3e7a8}
 .touch-actions{
- right:var(--right);width:162px;display:grid;grid-template-columns:1fr 46px;
+ right:var(--right);width:162px;display:grid;grid-template-columns:repeat(2,1fr) 46px;
  gap:10px;align-items:center;justify-items:end;
 }
 .touch-actions button,.touch-zoom{
@@ -187,20 +190,17 @@ body.inventory-open #crosshair,body.inventory-open #hotbar,body.inventory-open #
  width:46px;height:46px;padding:0;margin:0;appearance:none;
  border:0;border-radius:50%;background:none;color:inherit;font:600 11px/1.1 system-ui;
 }
+.touch-zoom{grid-column:1/3}
 .touch-zoom:after{content:"";order:1;height:19px;width:1px;background:#edf4df52}
 #zoomIn{order:2}
-#interact{grid-column:1/-1;flex-direction:column;gap:4px;width:76px;height:76px}
+#interact,#attack{flex-direction:column;gap:4px;width:74px;height:74px;grid-column:1/-1;grid-row:2}
+#attack{justify-self:start;background:#422720b5;border-color:#ffd1a280}
+#attack svg{width:27px;height:27px}
 #interact svg{width:28px;height:28px;stroke-width:1.55}
 #interact[aria-disabled=false]{background:#d3e7a8;color:#172b21;border-color:#f3ffdc;box-shadow:0 0 0 4px #e6fac437,0 4px 18px #10231e77}
 #interact strong:empty{display:none}
-.touch.third #interact:has(strong:not(:empty)){
- width:100%;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr 1fr;
- column-gap:8px;row-gap:1px;padding:0 13px;text-align:left;
-}
-#interact strong{font-size:12px;font-weight:700;align-self:start}
-#interact:has(strong:not(:empty)) svg{grid-row:1/3;width:24px}
-#interact:has(strong:not(:empty)) span{align-self:end;font-weight:500}
-.touch-actions button:active,#switchCamera:active,#interact:active{background:#edf5dadb;color:#172b21}
+#interact strong{position:absolute;right:0;bottom:calc(100% + 8px);border-radius:12px;padding:5px 10px;white-space:nowrap;font:600 12px system-ui;background:#10231ed9;color:#f6fae9}
+#attack:active,.touch-actions button:active,#switchCamera:active,#interact:active{background:#edf5dadb;color:#172b21}
 @media(max-width:680px){
  .touch .map-scale{display:none}
  .touch .location{max-width:calc(100vw - var(--left) - var(--right) - 110px)}
@@ -219,12 +219,18 @@ body.inventory-open #crosshair,body.inventory-open #hotbar,body.inventory-open #
  .touch .location .eyebrow,.touch #coords,.touch .map-scale{display:none}
  .touch .location .bottom{font-size:9px}
  .touch .touch-actions{gap:7px}
- .touch #interact{width:68px;height:68px}
+ .touch #interact,.touch #attack{width:68px;height:68px}
  .touch #pickupToast{top:25%}
  .touch .panel{padding:15px 24px}
  .touch .panel h1{font-size:38px}
  .touch .tagline{display:none}
- .touch .inventory-card{width:min(380px,100%);padding:12px 18px}
+ .touch .inventory-card{width:min(320px,100%);padding:8px 16px}
+ .touch #inventory{padding-block:6px}
+ .touch #inventory .inventory-detail{margin-top:4px;min-height:30px}
+ .touch #inventoryCount{margin-bottom:6px}
+ .touch #loadout{margin:2px 0 6px}
+ .touch .inventory-card .eyebrow{display:none}
+ .touch #inventorySlots{gap:4px}
  .touch .inventory-card h2{font-size:22px;margin:2px 0}
  .touch #inventoryCount{margin-bottom:8px}
  .touch .inventory-detail{margin-top:8px}
@@ -232,11 +238,15 @@ body.inventory-open #crosshair,body.inventory-open #hotbar,body.inventory-open #
 @media(orientation:landscape) and (max-height:540px) and (min-width:680px){
  .touch{--controls-y:calc(var(--base) + 12px);--tray:min(430px,calc(100vw - var(--left) - var(--right) - 344px))}
 }
+@media(orientation:landscape) and (max-height:360px) and (max-width:679px){
+ .touch{--controls-y:calc(var(--base) + 54px)}
+ .touch #mapHud{width:72px}
+ .touch #interact strong{bottom:calc(100% + 5px);font-size:11px}
+}
 @media(max-width:370px){
  .touch #coords{display:none}
  .touch .compass{top:calc(var(--top) + 84px);width:40vw}
  .touch .touch-actions{gap:6px;width:152px}
- .touch.third #interact:has(strong:not(:empty)){column-gap:5px;padding:0 9px}
- .touch #interact{width:70px;height:70px}
+ .touch #interact,.touch #attack{width:70px;height:70px}
  .touch .inventory-card{padding:14px}
 }

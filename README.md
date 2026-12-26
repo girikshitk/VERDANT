@@ -2,11 +2,23 @@
 
 [Explore VERDANT](https://girikshitk.github.io/VERDANT/) in a WebGL 2 browser, or download and open `index.html` to play offline. The landscape, plants, weather and sound are generated locally.
 
+## 3.6 — Trail scout and attack animations
+
+[Watch the punch, sword cut and wand cast](docs/attacks-3.6.mp4)
+
+This silent preview shows the game rig from three angles at a fixed 30 simulation steps per second. The landscape is held still for the recording.
+
+**E** is the only desktop gather command. **Left-click** attacks, including when a mushroom is in reach. **X** cycles between an empty hand, sword and mage wand. Choose the same three options directly in the **I** inventory. The loadout is separate from the ten collection slots. Mobile players can open it from the hotbar and use the separate Attack and Interact buttons.
+
+The empty hand throws a quick punch, the sword cuts diagonally and the wand charges a crystal and releases a rotating ring. Each works in first and third person. A second press during the last 150 ms queues one follow-up. These are animations and visual effects only. There are no damage or enemy systems.
+
+The scout has layered hair, a new face, an embroidered scarf, a compass clasp, a potion flask, shoulder armour, bracers and fingerless gloves. Attacks blend over the existing 17-joint rig, leaving foot placement to the terrain solver. The older GLB references below describe version 3.1.
+
 ## 3.5 — Touch controls and third-person gathering
 
 On phones and tablets, drag the **left joystick** to move and drag the landscape with a second finger to look around. Use **− / +** to zoom and the **camera** button to switch between first and third person. In first person, zoom adjusts the field of view. In third person, it changes the camera distance. Tap a hotbar slot to open the inventory. On desktop the touch controls stay hidden even in a narrow window.
 
-Walk within **3.1 m** of a mushroom in third person. The nearest unobstructed mushroom can be gathered from any angle. Press **E**, left-click while the pickup prompt is shown, or tap **Pick up** on a touch screen. Ordinary mushrooms give one and giant clusters give five. For other vegetation, switch to first person and aim at the plant, then use **E** or the hand button.
+Walk within **3.1 m** of a mushroom in third person. The nearest unobstructed mushroom can be gathered from any angle. Press **E** or tap **Pick up** on a touch screen. Ordinary mushrooms give one and giant clusters give five. For other vegetation, switch to first person and aim at the plant, then use **E** or the hand button.
 
 Run `python build.py` and `python tests/controls.py` with Python Playwright and Chromium to exercise the bundled game. Set `CHROME` to the executable path if needed. The tests cover simultaneous touch input, cancellation, camera and zoom, inventory, desktop pickup and portrait and landscape layouts.
 
@@ -151,7 +163,7 @@ The terrain stores grass coverage and growth in two previously unused bytes per 
 Edit `source.html`, `style.css` and the scripts under `src/`. Run `python -m http.server` from the repository root to preview `source.html`. Run `python build.py` to regenerate the self-contained `index.html` for GitHub Pages.
 
 ## Controls
-On desktop, WASD/arrows move, mouse looks, E gathers, I opens inventory, V switches camera, the wheel zooms in third person, Space jumps or rises, Q dives, Shift sprints, Escape pauses, H toggles HUD, R returns to origin. Change the integer seed or graphics preset in the pause menu. Choose a living day cycle or a fixed time of day. No account or network access is required.
+On desktop, WASD/arrows move, mouse looks, E gathers, left-click attacks, X cycles weapons, I opens inventory, V switches camera, the wheel zooms in third person, Space jumps or rises, Q dives, Shift sprints, Escape pauses, H toggles HUD, R returns to origin. Change the integer seed or graphics preset in the pause menu. Choose a living day cycle or a fixed time of day. No account or network access is required.
 
 ## World
 52 climate/geology/elevation-dependent biomes. The generator combines continental uplift, warped ridge fields, coastal landforms, dune waves, sediment terraces, karst terrain, volcanic relief, inland basins and approximate river channels. Local water surfaces support elevated lakes, shallow banks, underwater vegetation and cold-region ice. Procedural asset library: 53 original meshes, including giant redwoods, birch, aspen, willow, juniper, cypress, ferns, lavender, coral, kelp, sandstone arches, basalt formations, hoodoos, crystal spires and driftwood. Placement uses deterministic jittered grids, regional clusters, slope filtering, variable scales and tint; landmarks recur at sparse seeded coordinates. Models are generated, not imported. Climate-driven cloud cover, wind, mist and snowfall, day/night light, stars and conditional aurora effects are shader-driven. The terrain is a heightfield, not a geological simulation; caves/overhangs are not generated as traversable underground networks. Rivers are approximate contour channels, not a physically simulated drainage system. The world streams without a fixed playable boundary, but very distant coordinates eventually encounter floating-point precision limitations. Water uses stylized procedural reflections, not ray tracing.

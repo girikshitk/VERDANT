@@ -137,3 +137,47 @@ controls.touch.x=controls.touch.forward=0;
 controls.movement(1/60);
 close(controls.speed,0);
 console.log('Passed analog movement, combined input speed limit and release.');
+
+// A swing is layered above the pelvis. Its clock and first-person arm
+// use the same phase boundaries even while the camera changes.
+assert.equal(trail.details.length,trail.vertices.length/12);
+assert.ok(trail.parts.sword.count>0&&trail.parts.wand.count>0&&trail.parts.spark.count>0);
+const camera=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+const floor=()=>0,actor={...standing,yaw:0};
+const poses=[];
+for(const weapon of ['fist','sword','wand']){
+ const atRate=[];
+ for(const rate of [20,60,144]){
+  const body=A.rig();
+  body.wield(weapon);
+  body.update(actor,0,floor);
+  const original=body.palette.slice(),foot=body.socket('footR');
+  body.attack();
+  for(let i=0;i<rate;i++){
+   body.update(actor,1/rate,floor);
+   assert.ok(body.palette.every(Number.isFinite));
+   assert.ok(body.firstPerson(camera,.46).every(Number.isFinite));
+   assert.deepEqual(body.socket('footR'),foot);
+   if(i+1===rate/4)atRate.push(pos(body,'handR'));
+   if(i===0){
+    const frozen=body.palette.slice();
+    body.update(actor,0,floor);
+    assert.deepEqual(body.palette,frozen);
+   }
+  }
+  assert.ok(!body.attacking());
+  assert.deepEqual(body.palette,original);
+ }
+ for(const pose of atRate)pose.forEach((v,i)=>close(v,atRate[0][i]));
+ poses.push(atRate[0]);
+}
+assert.ok(poses[0][2]<-.6);
+for(let i=0;i<3;i++)for(let j=0;j<i;j++)
+ assert.ok(Math.hypot(...poses[i].map((v,k)=>v-poses[j][k]))>.12);
+const attack=A.rig();
+attack.attack();attack.update(actor,.40,floor);attack.attack();attack.update(actor,.1,floor);
+assert.ok(attack.attacking());
+attack.wield('wand');
+assert.equal(attack.attacking(),false);
+assert.equal(attack.weapon(),'wand');
+console.log('Passed three attack paths, frame rates, stationary feet, pause, recovery, buffering and first-person matrices.');

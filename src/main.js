@@ -147,8 +147,16 @@ function look(dx,dy){
  player.yaw-=dx*sensitivity;
  player.pitch=W.clamp(player.pitch-dy*sensitivity,-1.49,1.49);
 }
+const weapons=Array.from($('loadout').querySelectorAll('button'));
+function chooseWeapon(button){
+ avatar.wield(button.dataset.weapon);
+ for(const option of weapons)option.setAttribute('aria-pressed',String(option===button));
+ if(active)collectionUI.notify(button.textContent);
+}
+for(const button of weapons)button.onclick=()=>chooseWeapon(button);
+function attack(){if(active&&!inventoryOpen)avatar.attack();}
 const touch=createTouchControls({
- canvas,playing:()=>active,look,interact:collect,toggleCamera,zoom:cameraView.touchZoom,
+ canvas,playing:()=>active,look,interact:collect,attack,toggleCamera,zoom:cameraView.touchZoom,
  inventory(slot){collection.select(slot);enterInventory();},
  modeChanged(enabled){
   clearAim();dragging=false;
@@ -156,14 +164,10 @@ const touch=createTouchControls({
   if(!enabled&&active)enableDrag();
  }
 });
-$('nearby').onclick=collect;
 $('menuBtn').onclick=pause;
 canvas.addEventListener('pointerdown',e=>{
  if(!active||touch.enabled)return;
- // With a locked cursor the player cannot hover the contextual button.
- if(e.button===0&&document.pointerLockElement===canvas&&cameraView.third()&&aimTarget&&!$('hud').classList.contains('hidden')){
-  collect();return;
- }
+ if(e.button===0)attack();
  if(dragLook){dragging=true;canvas.setPointerCapture?.(e.pointerId);}
 });
 canvas.addEventListener('pointerup',()=>dragging=false);
@@ -182,6 +186,10 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(inventoryOpen){if(e.code==='Escape'){e.preventDefault();leaveInventory();}return;}
+ if(e.code==='KeyX'&&active){
+  if(!e.repeat)chooseWeapon(weapons[(weapons.findIndex(b=>b.dataset.weapon===avatar.weapon())+1)%weapons.length]);
+  return;
+ }
  if(e.code==='KeyF'&&active){e.preventDefault();if(!e.repeat)collectionUI.eat();return;}
  if(e.code==='KeyE'&&active){e.preventDefault();if(!e.repeat)collect();return;}
  if(active&&/^Digit[0-9]$/.test(e.code)){collection.select((Number(e.code.slice(-1))+9)%10);collectionUI.refresh();return;}
@@ -381,6 +389,13 @@ function render(){
  if(immersion<.5&&progs.weather&&climate.snow>.025){gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);p=progs.weather;p.use();p.u('time',time);p.u('snow',climate.snow);p.u('aspect',aspect);
  gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.BLEND)
  }
+ // A separate depth pass keeps the hand visible near walls and during zoom.
+ if(!cameraView.third()){
+  p=progs.world;p.use();p.i('shadowOn',0);
+  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
+  p.u('vp',matMul(perspective(1.28,aspect,.035,4),view(eye,f,r,u)));
+  avatar.draw(p,new Float32Array([...r,0,...u,0,...mul(f,-1),0,...eye,1]),aspect);
+ }
  aa.finish();gl.bindVertexArray(null);
 }
 function hud(){let f=W.fields(player.x,player.z),b=W.biome(f,player.x,player.z);$('biome').textContent=W.biomes[b][0];$('coords').textContent=`${Math.round(player.x)} E  /  ${Math.round(-player.z)} N  ·  ${player.swim?(player.depth>0?player.depth.toFixed(1)+" m deep":"Swimming"):Math.round(f.h)+" m elevation"} · ${climate.snow>.14?'Snow':climate.cloud>.55?'Cloudy':'Fair'} · ${air.name}`;$('distance').textContent=travel<1000?`${Math.round(travel)} m`:`${(travel/1000).toFixed(2)} km`;$('clock').textContent=String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour%1*60)).padStart(2,'0')}
@@ -398,4 +413,4 @@ let raf=0;function tick(now){raf=0;if(document.hidden)return;let elapsed=now-las
  }else{resize();last=performance.now();statTime=last;statFrames=0;pump();if(!raf)raf=requestAnimationFrame(tick);}});
 window.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$('error').hidden=false;$('error').textContent='The graphics context was lost. Reload the page or use a lower graphics preset.'});workerPool();W.setSeed(seed);resetPos();resize();stream(true);raf=requestAnimationFrame(tick);
 // Read-only debug stats for testing, no game state changes.
-window.verdantStats=()=>({minimap:minimap.stats(),inventory:{mushrooms:collection.count('mushroom'),items:collection.count(),berriesEaten:collection.eaten(),slots:collection.slots.map(s=>s&&({...s})),removed:collection.removed()},ready,active,seed,water:{swim:player.swim,wading:player.wading,depth:player.depth,immersion,...aquatic.stats()},memory:memoryStats(),birds:birds.count(),camera:cameraView.third()?'third':'first',avatar:{outfit:avatar.outfit,visible:cameraView.visible(),pose:avatar.state(),triangles:avatar.triangles},regions:chunks.size,wanted:wanted.size,cascades:[...chunks.values()].reduce((s,c)=>s+c.cascades,0),instances:[...chunks.values()].reduce((s,c)=>s+c.props.reduce((s,m)=>s+m.instances,0),0),hour,atmosphere:air.name,audioBytes:audio?.bytes||0,renderScale:gl.drawingBufferWidth/Math.max(1,innerWidth*(devicePixelRatio||1)),resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],antiAliasing:aa.mode(),queuedResults:results.length,sharedMeshBytes:meshBuffers.reduce((s,m)=>s+m.bytes,0),meadow:meadow.stats(),props:propsRenderer.stats(),geometryBytes:propsRenderer.stats().bufferBytes+meadow.stats().instanceBytes+[...chunks.values()].reduce((s,c)=>s+(c.hydro?.byteLength||0)+(c.ground?.bytes||0)+c.colliders.byteLength+c.terrain.bytes+(c.water?.bytes||0)+c.props.reduce((s,m)=>s+m.bytes,0),0),position:[player.x,player.y,player.z],biome:W.biomes[W.biome(W.fields(player.x,player.z),player.x,player.z)][0]});
+window.verdantStats=()=>({minimap:minimap.stats(),inventory:{mushrooms:collection.count('mushroom'),items:collection.count(),berriesEaten:collection.eaten(),slots:collection.slots.map(s=>s&&({...s})),removed:collection.removed()},ready,active,seed,water:{swim:player.swim,wading:player.wading,depth:player.depth,immersion,...aquatic.stats()},memory:memoryStats(),birds:birds.count(),camera:cameraView.third()?'third':'first',avatar:{weapon:avatar.weapon(),attacking:avatar.attacking(),outfit:avatar.outfit,visible:cameraView.visible(),pose:avatar.state(),triangles:avatar.triangles},regions:chunks.size,wanted:wanted.size,cascades:[...chunks.values()].reduce((s,c)=>s+c.cascades,0),instances:[...chunks.values()].reduce((s,c)=>s+c.props.reduce((s,m)=>s+m.instances,0),0),hour,atmosphere:air.name,audioBytes:audio?.bytes||0,renderScale:gl.drawingBufferWidth/Math.max(1,innerWidth*(devicePixelRatio||1)),resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],antiAliasing:aa.mode(),queuedResults:results.length,sharedMeshBytes:meshBuffers.reduce((s,m)=>s+m.bytes,0),meadow:meadow.stats(),props:propsRenderer.stats(),geometryBytes:propsRenderer.stats().bufferBytes+meadow.stats().instanceBytes+[...chunks.values()].reduce((s,c)=>s+(c.hydro?.byteLength||0)+(c.ground?.bytes||0)+c.colliders.byteLength+c.terrain.bytes+(c.water?.bytes||0)+c.props.reduce((s,m)=>s+m.bytes,0),0),position:[player.x,player.y,player.z],biome:W.biomes[W.biome(W.fields(player.x,player.z),player.x,player.z)][0]});

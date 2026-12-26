@@ -43,6 +43,8 @@ def mobile_controls(browser):
     assert p.is_visible("#joystick") and not p.is_visible("#nearby")
     assert p.evaluate("!document.pointerLockElement")
     assert "Giant Mushroom" in p.inner_text("#interact")
+    p.tap("#attack")
+    assert p.evaluate("avatar.attacking() && avatar.weapon()==='fist' && !collection.count()")
     p.tap("#interact")
     assert p.evaluate("collection.count('mushroom')===5 && !currentPickup()")
     assert p.get_attribute("#interact", "aria-disabled") == "true"
@@ -50,6 +52,8 @@ def mobile_controls(browser):
     assert p.evaluate("collection.count()===5")
     p.tap("#hotbar .item-slot:first-child")
     assert p.is_visible("#inventory") and not p.is_visible("#interact")
+    p.tap('[data-weapon="wand"]')
+    assert p.evaluate("avatar.weapon()==='wand' && !avatar.attacking()")
     p.tap("#closeInventory")
     assert p.evaluate("active&&!document.pointerLockElement")
     # Probe an unobstructed section of the camera boom.
@@ -108,7 +112,7 @@ def mobile_controls(browser):
     for width, height in [(390,844), (844,390), (320,568), (568,320), (740,360), (1024,768)]:
         p.set_viewport_size({"width": width, "height": height})
         rects = []
-        for selector in ["#joystick","#interact","#switchCamera","#zoomIn","#zoomOut","#hotbar","#mapHud","#menuBtn"]:
+        for selector in ["#joystick","#attack","#interact","#switchCamera","#zoomIn","#zoomOut","#hotbar","#mapHud","#menuBtn"]:
             box = p.locator(selector).bounding_box()
             left, top = box["x"], box["y"]
             right, bottom = left+box["width"], top+box["height"]
@@ -126,22 +130,31 @@ def mobile_controls(browser):
 def desktop_controls(browser):
     p = start(browser, False)
     assert p.is_visible("#nearby") and not p.is_visible("#touchControls")
+    assert p.evaluate("getComputedStyle($('nearby')).pointerEvents==='none'")
+    p.mouse.click(400, 300)
+    assert p.evaluate("avatar.weapon()==='fist' && avatar.attacking() && collection.count()===0")
     p.keyboard.press("e")
     assert p.evaluate("collection.count()===5 && !currentPickup()")
     p.evaluate("placeMushroom()")
-    assert p.is_visible("#nearby")
-    if p.evaluate("document.pointerLockElement===canvas"):
+    for item in ("sword", "wand", "fist"):
+        p.keyboard.press("x")
+        assert p.evaluate("avatar.weapon()") == item
         p.mouse.click(400, 300)
-        assert p.evaluate("collection.count()===6")
-        p.evaluate("()=>{collection.reset();refreshTarget();enableDrag();document.exitPointerLock()}")
-        p.wait_for_function("!document.pointerLockElement", polling=20)
-    count = p.evaluate("collection.count('mushroom')")
-    p.click("#nearby")
-    assert p.evaluate("collection.count('mushroom')") == count + 1
+        assert p.evaluate("avatar.attacking() && collection.count()===5")
+        p.evaluate("()=>{dtGlobal=.04;render()}")
+    p.keyboard.press("e")
+    assert p.evaluate("collection.count()===6")
+    p.keyboard.press("i")
+    p.click('[data-weapon="sword"]')
+    assert p.evaluate("avatar.weapon()==='sword' && !avatar.attacking()")
+    p.click("#closeInventory")
     p.set_viewport_size({"width":390,"height":844})
     assert not p.is_visible("#touchControls") and not p.evaluate("touch.enabled")
     p.keyboard.press("v")
     assert p.evaluate("!cameraView.third()") and not p.is_visible("#nearby")
+    p.mouse.click(105, 150)
+    p.evaluate("()=>{dtGlobal=.04;render()}")
+    assert p.evaluate("avatar.attacking() && gl.getError()===0 && collection.count()===6")
     p.close()
     print("Passed desktop keyboard and mouse pickup, camera and narrow window.")
 

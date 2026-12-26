@@ -137,7 +137,7 @@ const Inventory=(()=>{
    aim.setAttribute('aria-label',t?action:'Aim');
    label.textContent=name;
    nearby.hidden=mobile||!third||!t;
-   nearby.disabled=full;
+   nearby.classList.toggle('full',full);
    nearbyName.textContent=action;
    interact.setAttribute('aria-label',action);
    interact.setAttribute('aria-disabled',String(!ready));
