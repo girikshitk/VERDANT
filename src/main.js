@@ -50,15 +50,42 @@ function upload(){let max=active?1:3,deadline=performance.now()+(active?3:8);whi
  if(!active)player.y=Math.max(nearHeight(player.x,player.z),W.fields(player.x,player.z).water)+1.7;
  ready=true;$('start').disabled=false;$('start').textContent='Enter the world  →'}if(!active&&!failed)$('status').textContent=`${chunks.size} / ${wanted.size} regions · ${gl.drawingBufferWidth} × ${gl.drawingBufferHeight} · ${aa.mode()}${warnings.length?' · reduced effects: '+warnings.join(', '):''}`;}
 function restart(){meadow.clear();const nextSeed=(Number($('seed').value)||0)|0;if(nextSeed!==seed){collection.reset();collectionUI.refresh();}seed=nextSeed;clearAim();W.setSeed(seed);epoch++;for(let c of chunks.values())freeChunk(c);chunks.clear();pending.clear();results=[];queue=[];ready=false;$('start').disabled=true;$('start').textContent='Generating landscape…';resetPos();stream(true)}
-let shadow={size:0,tex:null,fbo:null};function setupShadow(size){size=progs.shadow?Math.min(size,gl.getParameter(gl.MAX_TEXTURE_SIZE)||1024):0;shadowFrame=-100;if(shadow.tex)gl.deleteTexture(shadow.tex);if(shadow.fbo)gl.deleteFramebuffer(shadow.fbo);let tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,size||1,size||1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
-gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
-let fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);let ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);shadow={size:ok?size:0,tex,fbo}}
+// One comparison texture, two square viewports. The two projections share
+// a light basis and depth range, so a single varying suffices for both.
+const shadowWidths=[24,128],shadowDepth=360;
+let shadow={size:0,tex:null,fbo:null};
+function setupShadow(requested){
+ const size=progs.shadow?requested:0;
+ if(shadow.tex)gl.deleteTexture(shadow.tex);
+ if(shadow.fbo)gl.deleteFramebuffer(shadow.fbo);
+ const tex=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,size*2||1,size||1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
+ const fbo=size?gl.createFramebuffer():null;
+ shadow={requested,size,tex,fbo,centers:[],matrices:[],active:false};
+ if(!size)return;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);
+ gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+ const ok=fbo&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ if(!ok){
+  setupShadow(size>1024?1024:0);
+  shadow.requested=requested;
+ }
+}
 let plan;
 function resize(){
  if(document.hidden)return;
  plan=renderPlan(innerWidth,innerHeight,devicePixelRatio||1,quality,aa.limit,aa.maxSamples,navigator.deviceMemory||4);
  const {width,height}=plan;
- if(!shadow.tex||shadow.size!==plan.shadow)setupShadow(plan.shadow);
+ if(!shadow.tex||shadow.requested!==plan.shadow)setupShadow(plan.shadow);
  if(canvas.width!==width)canvas.width=width;
  if(canvas.height!==height)canvas.height=height;
  aa.resize(gl.drawingBufferWidth,gl.drawingBufferHeight,plan.msaa);
@@ -235,40 +262,70 @@ function movement(dt){
  stream();
 }
 function sunState(){let mode=$('timeMode').value;if(mode==='cycle'){if(active)hour=(hour+dtGlobal*24/(Number($('cycleLength').value)||720))%24;}else{let target={dawn:5.65,morning:8,noon:12,sunset:17.48,night:0}[mode];let diff=((target-hour+36)%24)-12;hour=(hour+diff*(1-Math.exp(-dtGlobal*2.0))+24)%24;if(Math.abs(diff)<.002)hour=target;}let a=(hour-6)/24*2*Math.PI,sun=norm([Math.cos(a),Math.sin(a)*.94,-.24]),moon=norm([-Math.cos(a),-Math.sin(a)*.87,.36]);let day=W.S(-.19,.24,sun[1]);return {sun,moon,day}}
-let climate={cloud:.3,snow:0,wind:.35,fog:0},dtGlobal=0,frame=0,lightVP=new Float32Array(16),shadowFrame=-100,statTime=0,statFrames=0,last=performance.now();
+let climate={cloud:.3,snow:0,wind:.35,fog:0},dtGlobal=0,frame=0,statTime=0,statFrames=0,last=performance.now();
 function visible(c,eye,f){let x=c.cx*SIZE+SIZE/2-eye[0],z=c.cz*SIZE+SIZE/2-eye[2],d=Math.hypot(x,z);return d<200||x*f[0]+z*f[2]>-110&&d<quality.radius*SIZE+140}
 function drawTerrain(m){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0)}
-function drawShadow(eye,sun,day){
- if(!shadow.size||day<.12)return;
- // Render against the same wind phase and light direction as the color pass.
- shadowFrame=frame;
- const center=[eye[0],eye[1]-10,eye[2]],lf=mul(sun,-1),lr=norm(cross(lf,[0,1,0])),lu=cross(lr,lf);
- // Snap camera travel relative to the last shadow center. Snapping the
- // world origin instead makes the grid jitter as the sun rotates far from spawn.
- const halfWidth=55,texel=2*halfWidth/shadow.size;
- const delta=sub(center,shadow.center||center);
+// Snap travel independently in light space. Relative deltas keep the grid
+// stable as the sun turns, even many kilometres from the world origin.
+function snapShadow(center,previous,right,up,pitch){
+ const delta=sub(center,previous||center);
  function residual(axis){
   const d=dot(axis,delta);
-  return mul(axis,d-Math.round(d/texel)*texel);
+  return mul(axis,d-Math.round(d/pitch)*pitch);
  }
- shadow.center=sub(center,add(residual(lr),residual(lu)));
- const le=add(shadow.center,mul(sun,180));
- lightVP=matMul(ortho(halfWidth,.1,350),view(le,lf,lr,lu));
- gl.bindFramebuffer(gl.FRAMEBUFFER,shadow.fbo);gl.viewport(0,0,shadow.size,shadow.size);
- gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+ return sub(center,add(residual(right),residual(up)));
+}
+function drawShadow(sun){
+ shadow.active=shadow.size>0&&sun[1]>.005;
+ if(!shadow.active)return;
+ const center=[player.x,player.y-.75,player.z],lf=mul(sun,-1);
+ const lr=norm(cross(lf,[0,1,0])),lu=cross(lr,lf);
+ const n=shadow.size;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,shadow.fbo);
+ gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
+ gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+ // Offset the caster plane by its raster slope. Bumps painted onto the
+ // receiver no longer move its shadow or lift thin objects off the ground.
+ gl.enable(gl.POLYGON_OFFSET_FILL);
  const p=progs.shadow;
- p.use();p.i('groundGrid',4);p.u('vp',lightVP);p.u('lightVP',lightVP);p.u('time',time);p.u('wind',0);
- lightFrustum.update(lightVP);
- const casters=[];
- p.i('instanced',0);
- for(const c of chunks.values()){
-  const dx=c.cx*SIZE+64-center[0],dz=c.cz*SIZE+64-center[2];
-  if(Math.hypot(dx,dz)>190)continue;
-  casters.push(c);drawTerrain(c.terrain);
+ p.use();p.i('groundGrid',4);p.u('time',time);p.u('eye',center);
+ for(let i=0;i<2;i++){
+  const width=shadowWidths[i];
+  const snapped=snapShadow(center,shadow.centers[i],lr,lu,width/n);
+  shadow.centers[i]=snapped;
+  const le=add(snapped,mul(sun,shadowDepth/2));
+  const vp=matMul(ortho(width/2,0,shadowDepth),view(le,lf,lr,lu));
+  shadow.matrices[i]=vp;
+  gl.viewport(i*n,0,n,n);
+  // Allow for the wider near filter, especially on open, grazing slopes.
+  gl.polygonOffset(i===0?4.25:2.7,2);
+  p.u('vp',vp);p.i('instanced',0);p.u('wind',0);
+  lightFrustum.update(vp);
+  const casters=[];
+  for(const c of chunks.values()){
+   const x=(c.cx+.5)*SIZE,z=(c.cz+.5)*SIZE,y=(c.hmin+c.hmax)*.5;
+   const radius=Math.hypot(SIZE*.707107,c.hmax-y);
+   // Keep off-camera casters, including tall trees over a chunk boundary.
+   if(!lightFrustum.intersects(x,y,z,radius+40))continue;
+   casters.push(c);
+   if(lightFrustum.intersects(x,y,z,radius))drawTerrain(c.terrain);
+  }
+  gl.polygonOffset(i===0?3.35:2.4,2);
+  propsRenderer.draw(p,casters,lightFrustum,center,climate.wind,i===0?21:0,true);
+  avatar.draw(p);
  }
- propsRenderer.draw(p,casters,lightFrustum,eye,climate.wind,0,true);
- avatar.draw(p);
+ gl.disable(gl.POLYGON_OFFSET_FILL);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ const shift=sub(shadow.centers[1],shadow.centers[0]);
+ shadow.detail=[dot(shift,lr)/shadowWidths[0],dot(shift,lu)/shadowWidths[0],shadowWidths[1]/shadowWidths[0]];
+}
+function bindShadows(p){
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);p.i('shadowTex',0);
+ p.i('shadowOn',shadow.active?1:0);
+ if(!shadow.active)return;
+ p.u('lightVP',shadow.matrices[1]);
+ p.u('detailUV',shadow.detail);
+ p.u('shadowScale',[shadowWidths[0]/shadowDepth,shadowWidths[1]/shadowDepth,1/shadow.size]);
 }
 // Small deterministic wildlife populations; all individual flight motion is GPU-side.
 let wildlife=[],wildlifeKey='';
@@ -355,7 +412,7 @@ function render(){
  immersion=sea.depth>.025?W.S(-.045,.085,sea.level-eye[1]):0;
  const r=norm(cross(f,[0,1,0])),u=cross(r,f),aspect=gl.drawingBufferWidth/gl.drawingBufferHeight,fov=cameraView.fov()*Math.PI/180;
  const vp=matMul(perspective(fov,aspect,.12,1600),view(eye,f,r,u)),{sun,moon,day}=sunState();
- updateAmbience(air,day);drawShadow(eye,sun,day);
+ updateAmbience(air,day);drawShadow(sun);
  aa.begin();
  gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
  gl.clearColor(.2,.35,.4,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -365,12 +422,11 @@ function render(){
  p.u('cloudiness',climate.cloud);p.u('snow',climate.snow);
  gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);let visibleChunks=[...chunks.values()].filter(c=>visible(c,eye,f));
- p=progs.world;p.use();p.i('groundGrid',4);setAir(p,moon,eye,day);p.u('vp',vp);p.u('lightVP',lightVP);
+ p=progs.world;p.use();p.i('groundGrid',4);setAir(p,moon,eye,day);p.u('vp',vp);bindShadows(p);
  p.u('eye',eye);p.u('sun',sun);p.u('day',day);p.u('time',time);p.u('fogDist',fog);p.u('focalPixels',gl.drawingBufferHeight/(2*Math.tan(fov/2)));
  p.u('cloudiness',climate.cloud);
  p.u('feet',[player.x,player.y-1.7,player.z]);
- p.i('shadowOn',shadow.size&&day>.12&&shadowFrame===frame?1:0);
- gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);p.i('shadowTex',0);
+ p.u('bootL',avatar.socket('footL'));p.u('bootR',avatar.socket('footR'));
  meadow.prepare(p,chunks,eye,quality.grass,groundRevision);
  p.i('instanced',0);p.u('wind',0);for(let c of visibleChunks)drawTerrain(c.terrain);
  cameraFrustum.update(vp);
@@ -379,7 +435,7 @@ function render(){
  if(cameraView.visible())avatar.draw(p);
  if(immersion<1)birds.draw(vp,eye,day,sun);
  aquatic.draw(vp,eye,day,cameraFrustum);
- p=progs.water;p.use();setAir(p,moon,eye,day);p.u('vp',vp);
+ p=progs.water;p.use();bindShadows(p);setAir(p,moon,eye,day);p.u('vp',vp);
  p.u('eye',eye);p.u('sun',sun);p.u('day',day);p.u('time',time);p.u('fogDist',fog);
  p.u('cloudiness',climate.cloud);
  p.i('wakeOn',wake.active(time)?1:0);p.u('rings[0]',wake.rings);
@@ -400,7 +456,7 @@ function render(){
 }
 function hud(){let f=W.fields(player.x,player.z),b=W.biome(f,player.x,player.z);$('biome').textContent=W.biomes[b][0];$('coords').textContent=`${Math.round(player.x)} E  /  ${Math.round(-player.z)} N  ·  ${player.swim?(player.depth>0?player.depth.toFixed(1)+" m deep":"Swimming"):Math.round(f.h)+" m elevation"} · ${climate.snow>.14?'Snow':climate.cloud>.55?'Cloudy':'Fair'} · ${air.name}`;$('distance').textContent=travel<1000?`${Math.round(travel)} m`:`${(travel/1000).toFixed(2)} km`;$('clock').textContent=String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour%1*60)).padStart(2,'0')}
 function memoryStats(){
- const targets=gl.drawingBufferWidth*gl.drawingBufferHeight*8+aa.bytes()+shadow.size**2*4;
+ const targets=gl.drawingBufferWidth*gl.drawingBufferHeight*8+aa.bytes()+shadow.size**2*8;
  const terrain=[...chunks.values()].reduce((sum,c)=>sum+c.terrain.bytes+(c.water?.bytes||0),0);
  const models=meshBuffers.reduce((sum,m)=>sum+m.bytes,0)+avatar.bytes+birds.bytes+aquatic.bytes;
  const buffers=terrain+models+meadow.stats().instanceBytes+propsRenderer.stats().bufferBytes;
@@ -413,4 +469,4 @@ let raf=0;function tick(now){raf=0;if(document.hidden)return;let elapsed=now-las
  }else{resize();last=performance.now();statTime=last;statFrames=0;pump();if(!raf)raf=requestAnimationFrame(tick);}});
 window.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$('error').hidden=false;$('error').textContent='The graphics context was lost. Reload the page or use a lower graphics preset.'});workerPool();W.setSeed(seed);resetPos();resize();stream(true);raf=requestAnimationFrame(tick);
 // Read-only debug stats for testing, no game state changes.
-window.verdantStats=()=>({minimap:minimap.stats(),inventory:{mushrooms:collection.count('mushroom'),items:collection.count(),berriesEaten:collection.eaten(),slots:collection.slots.map(s=>s&&({...s})),removed:collection.removed()},ready,active,seed,water:{swim:player.swim,wading:player.wading,depth:player.depth,immersion,...aquatic.stats()},memory:memoryStats(),birds:birds.count(),camera:cameraView.third()?'third':'first',avatar:{weapon:avatar.weapon(),attacking:avatar.attacking(),outfit:avatar.outfit,visible:cameraView.visible(),pose:avatar.state(),triangles:avatar.triangles},regions:chunks.size,wanted:wanted.size,cascades:[...chunks.values()].reduce((s,c)=>s+c.cascades,0),instances:[...chunks.values()].reduce((s,c)=>s+c.props.reduce((s,m)=>s+m.instances,0),0),hour,atmosphere:air.name,audioBytes:audio?.bytes||0,renderScale:gl.drawingBufferWidth/Math.max(1,innerWidth*(devicePixelRatio||1)),resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],antiAliasing:aa.mode(),queuedResults:results.length,sharedMeshBytes:meshBuffers.reduce((s,m)=>s+m.bytes,0),meadow:meadow.stats(),props:propsRenderer.stats(),geometryBytes:propsRenderer.stats().bufferBytes+meadow.stats().instanceBytes+[...chunks.values()].reduce((s,c)=>s+(c.hydro?.byteLength||0)+(c.ground?.bytes||0)+c.colliders.byteLength+c.terrain.bytes+(c.water?.bytes||0)+c.props.reduce((s,m)=>s+m.bytes,0),0),position:[player.x,player.y,player.z],biome:W.biomes[W.biome(W.fields(player.x,player.z),player.x,player.z)][0]});
+window.verdantStats=()=>({shadows:{active:shadow.active,tile:shadow.size,bytes:shadow.size**2*8},minimap:minimap.stats(),inventory:{mushrooms:collection.count('mushroom'),items:collection.count(),berriesEaten:collection.eaten(),slots:collection.slots.map(s=>s&&({...s})),removed:collection.removed()},ready,active,seed,water:{swim:player.swim,wading:player.wading,depth:player.depth,immersion,...aquatic.stats()},memory:memoryStats(),birds:birds.count(),camera:cameraView.third()?'third':'first',avatar:{weapon:avatar.weapon(),attacking:avatar.attacking(),outfit:avatar.outfit,visible:cameraView.visible(),pose:avatar.state(),triangles:avatar.triangles},regions:chunks.size,wanted:wanted.size,cascades:[...chunks.values()].reduce((s,c)=>s+c.cascades,0),instances:[...chunks.values()].reduce((s,c)=>s+c.props.reduce((s,m)=>s+m.instances,0),0),hour,atmosphere:air.name,audioBytes:audio?.bytes||0,renderScale:gl.drawingBufferWidth/Math.max(1,innerWidth*(devicePixelRatio||1)),resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],antiAliasing:aa.mode(),queuedResults:results.length,sharedMeshBytes:meshBuffers.reduce((s,m)=>s+m.bytes,0),meadow:meadow.stats(),props:propsRenderer.stats(),geometryBytes:propsRenderer.stats().bufferBytes+meadow.stats().instanceBytes+[...chunks.values()].reduce((s,c)=>s+(c.hydro?.byteLength||0)+(c.ground?.bytes||0)+c.colliders.byteLength+c.terrain.bytes+(c.water?.bytes||0)+c.props.reduce((s,m)=>s+m.bytes,0),0),position:[player.x,player.y,player.z],biome:W.biomes[W.biome(W.fields(player.x,player.z),player.x,player.z)][0]});

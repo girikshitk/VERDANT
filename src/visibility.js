@@ -54,7 +54,7 @@ function createPropRenderer(gl,models,attrs,hidden=()=>false){
   gl.bindVertexArray(null);
   const small=(type>=11&&type<=14)||(type>=24&&type<=32)||type===44||type===45;
   const tree=type<9||(type>=16&&type<=23)||type===49;
-  const casts=type<11||(type>=16&&type<=23)||(type>=33&&!small&&type!==52);
+  const casts=type!==11&&type!==32&&type!==52&&(type<28||type>30);
   const g={vao,buffer,count,small,casts,tree,aquatic:type>=28&&type<=30?type-27:0,footing:footingFor(Geometry.names[type],tree),wind:small?.34:tree?.10:0,
            words:new Uint32Array(320),used:0,bytes:0};
   groups.push(g);
@@ -82,7 +82,9 @@ function createPropRenderer(gl,models,attrs,hidden=()=>false){
   for(const c of chunks){
    for(const m of c.props){
     const {full,mid,far}=batches[m.type];
-    if(shadowPass&&!full.casts)continue;
+    // Small land plants only cast into the detail tile. The meadow
+    // carpet still receives light without sending every blade twice.
+    if(shadowPass&&(!full.casts||full.small&&!range))continue;
     const radius=models[m.type].radius*m.scale*(full.tree?1.22:1);
     for(let i=0;i<m.words.length;i+=5){
      const x=m.xyz[i],y=m.xyz[i+1],z=m.xyz[i+2];
@@ -90,8 +92,8 @@ function createPropRenderer(gl,models,attrs,hidden=()=>false){
      const d2=(x-eye[0])**2+(z-eye[2])**2;
      if(full.small&&(d2>=range*range||full.aquatic>1&&d2>=32*32))continue;
      if(!frustum.intersects(x,y,z,radius))continue;
-     const cutoff=full.small?18:full.tree?(shadowPass?34:76):40;
-     const batch=d2>cutoff*cutoff?far:shadowPass||d2>42*42?mid:full;
+     const cutoff=full.small?18:full.tree?(shadowPass?52:76):40;
+     const batch=d2>cutoff*cutoff?far:d2>42*42?mid:full;
      append(batch,m.words,i);
     }
    }

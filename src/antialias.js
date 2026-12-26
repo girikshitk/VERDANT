@@ -108,8 +108,8 @@ function createAntialias(gl,makeProgram,quad){
 // the ground atlas and paint maps before choosing a framebuffer format.
 function renderPlan(w,h,dpr,quality,limit,samples,ram){
  const budget=(ram<=2?96:ram<=4?160:256)*1048576;
- const shadow=Math.min(quality.shadow,ram<=4?1024:2048);
- const available=budget-24*1048576-4*shadow*shadow;
+ const shadow=Math.min(quality.shadow,ram<=4?1024:2048,Math.floor(limit/2));
+ const available=budget-24*1048576-8*shadow*shadow;
  const pixels=Math.min(quality.pixels,Math.floor(available/16));
  const [width,height]=imageSize(w,h,dpr,{...quality,pixels},limit);
  const msaa=quality.msaa&&samples>1&&width*height*8*(1+samples)<=available;

@@ -2,6 +2,20 @@
 
 [Explore VERDANT](https://girikshitk.github.io/VERDANT/) in a WebGL 2 browser, or download and open `index.html` to play offline. The landscape, plants, weather and sound are generated locally.
 
+## 3.7 — Sunlight and shadows
+
+The same stretch of the Rocky Coast at 08:48 on Balanced, with the camera and wind held fixed. Look at the cattails on the right and the sand beneath the scout’s boots.
+
+| 3.6 | 3.7 |
+| --- | --- |
+| [![Soft silhouettes and unshadowed reeds](docs/coast-3.6.webp)](docs/coast-3.6.webp) | [![Individual reed shadows and contact under each boot](docs/coast-3.7.webp)](docs/coast-3.7.webp) |
+
+Balanced and High blend a detailed 24 m shadow map around the player into a 128 m map for the landscape. Each grid follows the player in whole texel steps, independently of camera orbit and zoom. Close plants cast shadows and water, foam and ice receive them. The shadows under each boot follow the animated feet on every preset.
+
+The second depth pass costs GPU time. The two maps together use 8 MiB on Balanced and up to 32 MiB on High. The renderer caps resolution on devices reporting 4 GB of RAM or less. Low skips the sun maps and retains contact shading.
+
+Run `node tests/rendering.cjs` for the allocation checks. After `python build.py`, run `python tests/shadows.py` with Playwright and Chromium for a WebGL check of grid alignment, camera stability, time of day and preset changes.
+
 ## 3.6 — Trail scout and attack animations
 
 [Watch the punch, sword cut and wand cast](docs/attacks-3.6.mp4)

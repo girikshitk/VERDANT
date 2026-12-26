@@ -280,7 +280,7 @@ body.inventory-open #crosshair,body.inventory-open #hotbar,body.inventory-open #
   <button type="button" data-weapon="sword" aria-pressed="false">Sword</button>
   <button type="button" data-weapon="wand" aria-pressed="false">Mage wand</button>
 </div>
-<div id="inventoryCount"></div><div id="inventorySlots" aria-label="Inventory slots"></div><div class="inventory-detail"><span id="inventoryDetail"></span><button type="button" id="eatBerry" hidden>Eat berry</button></div></div></section><div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">THE LIVING FRONTIERS / 3.6</div><h1>VERDANT<span>.</span></h1><p class="tagline">Go where the land takes you.</p><p class="description">Explore forests, peaks and changing skies. Press E to gather and left-click to attack. Switch weapons with X or choose one in your inventory (I).</p><p class="touch-help">Move with the joystick. Drag the landscape to look around. Tap the hotbar to choose your weapon.</p><button id="start" class="primary" disabled>Generating landscape…</button><div class="settings"><label>Graphics<select id="quality"><option value="balanced">Balanced</option><option value="high">High · fine detail</option><option value="low">Low · compatibility</option></select></label><label>World seed<input id="seed" type="number" value="924" step="1"></label><label>Time of day<select id="timeMode"><option value="cycle">Living day cycle</option><option value="dawn">Dawn</option><option value="morning">Morning</option><option value="noon">Midday</option><option value="sunset">Golden hour</option><option value="night">Night</option></select></label><label>Day cycle length<select id="cycleLength"><option value="720">12 minutes · default</option><option value="240">4 minutes · fast</option><option value="1440">24 minutes · slow</option></select></label><label>Ambience volume<input id="ambience" type="range" min="0" max="100" step="5" value="45" aria-label="Ambient sound volume"></label><label>Look sensitivity<input id="sens" type="range" min="0.5" max="2.5" step="0.1" value="1"></label><label class="outfit">Outfit<select id="outfit"><option value="trail">Trail scout</option><option value="base">Base character</option></select></label></div><div id="status" role="status">Preparing terrain workers…</div></div></div><div id="error" hidden></div><script>window.VERDANT_WORKER_URL=URL.createObjectURL(new Blob(["/* VERDANT II: continuous deterministic geography, climate and regional geology. Metres. */\n(function(g){'use strict';\nconst clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t)},S=(a,b,x)=>smooth((x-a)/(b-a));\nlet SEED=924;function setSeed(v){SEED=v|0}function hash(x,z,s=0){let h=Math.imul(x|0,374761393)+Math.imul(z|0,668265263)+Math.imul(SEED+s,1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}function noise(x,z,s=0){let ix=Math.floor(x),iz=Math.floor(z),u=smooth(x-ix),v=smooth(z-iz);return mix(mix(hash(ix,iz,s),hash(ix+1,iz,s),u),mix(hash(ix,iz+1,s),hash(ix+1,iz+1,s),u),v)*2-1}function fb(x,z,s=0,n=4){let sum=0,a=.55;for(let i=0;i<n;i++){sum+=noise(x,z,s+i*37)*a;x=x*2.03+13.1;z=z*2.03-7.3;a*=.49}return sum}\nfunction ridged(x,z,s){let a=.55,v=0;for(let i=0;i<4;i++){v+=(1-Math.abs(noise(x,z,s+i*31)))**2*a;x=x*2.08+11;z=z*2.08-9;a*=.48}return v}\n// A continuous island/continent field, regional uplift, valley erosion approximation and climate bands.\nfunction relief(x,z){let wx=x+fb(x*.00065,z*.00065,100,3)*430,wz=z+fb(x*.00065,z*.00065,200,3)*430;let cont=fb(wx*.00024,wz*.00024,19,4),land=S(-.24,.08,cont),uplift=S(.02,.42,fb(wx*.00072,wz*.00072,125,4)),ridge=ridged(wx*.0019,wz*.0019,31),hill=fb(wx*.0025,wz*.0025,88,3),geology=fb(wx*.00048,wz*.00048,334,3)*.5+.5;\nlet h=-25+land*(37+cont*83+hill*38)+land*uplift*(30+ridge*250);let hot=clamp(.53+fb(wx*.00024,wz*.00024,61,4)*1.05+Math.sin(z*.00021)*.29),wet=clamp(.51+fb(wx*.00052,wz*.00052,73,4)*1.15+Math.sin(x*.00014+1.1)*.13);let dry=S(.53,.79,hot)*(1-S(.25,.47,wet));let dune= dry*(1-S(.22,.54,uplift))*land;h+=dune*(Math.sin(wx*.037+Math.sin(wz*.014)*2.5)*4+Math.sin(wx*.012-wz*.023)*5);let mesa=dry*S(.48,.68,geology)*land;let terrace=4.7;h=mix(h,Math.floor(h/terrace)*terrace+terrace*S(.2,.78,(h/terrace)-Math.floor(h/terrace)),mesa*.78);let karst=S(.59,.79,wet)*S(.42,.7,hot)*S(.58,.77,geology)*land;h+=karst*ridged(x*.006,z*.006,811)**5*65;\nlet volcanic=S(.68,.83,geology)*land;let crater=1-Math.abs(noise(wx*.0015,wz*.0015,442));h+=volcanic*(crater**5*85- (1-S(.02,.16,Math.abs(crater-.90)))*17);h+=fb(x*.018,z*.018,56,3)*(2.2+uplift*5)+noise(x*.18,z*.18,57)*.25;\n// A handcrafted *distribution* at spawn, not authored geometry: all details remain seeded.\nlet near=1-S(450,1500,Math.hypot(x,z));let lake=Math.exp(-((x+220)**2/26000+(z+190)**2/39000))*47;let peaks=Math.exp(-((x-470)**2/100000+(z+600)**2/150000))*(75+ridge*120)+Math.exp(-((x+650)**2/150000+(z+850)**2/180000))*(40+ridge*85);let local=19+Math.sin(x*.005)*5+Math.cos(z*.004+1.1)*6+fb(x*.007,z*.007,12,4)*12+peaks-lake;h=mix(h,local,near);hot=mix(hot,.57,near*.85);wet=mix(wet,.65,near*.7);\nreturn {h,hot,wet,uplift:Math.max(uplift,near*S(60,150,h)),geology,wx,wz,near,land};}\nfunction fields(x,z){let r=relief(x,z),{h,hot,wet,uplift,geology,wx,wz,near,land}=r;\n// Branching warped contour valleys. Water follows locally varying channel elevation, not sea level.\nlet river=Math.abs(noise(wx*.00092,wz*.00092,321)+.17*noise(wx*.004,wz*.004,322));let flood=(1-S(.025,.105,river))*S(3,18,h)*(1-uplift*.75)*S(.22,.55,wet)*(1-near*.88);let floor=h-7-flood*8;let level=Math.max(0,floor+3.0);h=mix(h,floor,flood);let water=level*S(.63,.90,flood);\n// Regionally sparse inland basins. Each has a constant surface height; overlap is deterministic.\nlet cell=880,ix=Math.floor(x/cell),iz=Math.floor(z/cell);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){let a=ix+i,b=iz+j;if(hash(a,b,781)>.22)continue;let cx=(a+.18+.64*hash(a,b,782))*cell,cz=(b+.18+.64*hash(a,b,783))*cell,rx=65+hash(a,b,784)*120,rz=55+hash(a,b,785)*105,dist=Math.hypot((x-cx)/rx,(z-cz)/rz);if(dist>=1.5)continue;let center=relief(cx,cz);if(center.h<10||center.h>125||center.wet<.34)continue;let lakeLevel=center.h-5,blend=1-S(.77,1.5,dist);h=mix(h,lakeLevel-7+dist*dist*6.5,blend);water=Math.max(water,lakeLevel*(1-S(1.02,1.35,dist)));}\nlet temp=clamp(hot-h*.0019),moist=clamp(wet+S(.08,.65,flood)*.14+S(0,30,water-h)*.13+noise(x*.008,z*.008,900)*.045);return {h,temp,wet:moist,mountain:uplift,volcanic:geology,river,water:Math.max(0,water),geology,land,patch:noise(x*.003,z*.003,901)};}\nconst B=[['Deep Ocean','#17465d'],['Kelp Coast','#417d79'],['Golden Beach','#e5cd92'],['Salt Marsh','#80996c'],['Temperate Meadow','#73ac53'],['Wildflower Prairie','#85b95a'],['Oak Woodland','#579551'],['Ancient Forest','#346d50'],['Boreal Taiga','#50786a'],['Alpine Meadow','#92ab64'],['Snowfield','#e1e9e7'],['Glacier Peaks','#b4d3dd'],['Arctic Tundra','#a6a69b'],['Tropical Rainforest','#488c52'],['Bamboo Grove','#82a84d'],['Savanna','#c1ac63'],['Red Desert','#c87a49'],['Sand Sea','#e4bf7e'],['Badlands','#b76e50'],['Highland Scrub','#a49c72'],['Volcanic Highlands','#615d62'],['Cherry Blossom Valley','#76ac59'],['Mangrove Wetland','#648d72'],['Rocky Coast','#959d94'],['Heather Moor','#a18b9c'],['Autumn Forest','#ac8a56'],['Coastal Dunes','#d6bd83'],['Mediterranean Hills','#a3a879'],['Sequoia Cathedral','#55724b'],['Silver Birch Grove','#9cad78'],['Aspen Highlands','#c4b26a'],['Cloud Forest','#759b83'],['Limestone Karst','#b4b8a0'],['Painted Canyon','#cb8a6a'],['Obsidian Fields','#514e56'],['Salt Flats','#e5d7b9'],['Ice Fjord','#b0c6cc'],['Glacial Moraine','#929da2'],['Peat Bog','#736f5b'],['Fern Gully','#4b9b61'],['Lavender Heath','#889766'],['Joshua Desert','#c6ac75'],['Coral Lagoon','#6cb2a6'],['Emerald Wetlands','#73a77d'],['Crystal Barrens','#98a3bd'],['Sunflower Steppe','#c3b465'],['Rainshadow Steppe','#b5a083'],['River Floodplain','#74ae63'],['Freshwater Lake','#457d83'],['Juniper Plateau','#929b70'],['Frozen Lake','#bfd4da'],['Alpine Scree','#9da3a0']];\nconst rgb=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255],palette=B.map(b=>rgb(b[1]));\nfunction biome(f,x,z){let {h,temp:t,wet:w,geology:v,water,patch:p,mountain:m}=f;let dep=water-h;if(dep>1.1){if(water>1)return t<.22?50:48;if(h<-16)return 0;if(t>.71&&h>-7)return 42;if(t<.23)return 36;return 1}if(h<2.5){if(t>.68&&w>.62)return 22;if(t<.23)return 36;if(p>.28)return 23;if(p<-.23)return 26;return 2}if(dep>-.75&&water>2)return 47;if(h<8&&w>.72)return t>.61?43:3;if(h>125&&t<.24)return 11;if(h>75&&t<.29)return 10;if(h>98&&m>.42)return v>.74?44:51;if(h>65)return v>.70?20:(p>.24?30:9);if(t<.19)return 12;if(t<.34)return w>.50?(p>.25?29:8):(p<-.18?37:24);if(v>.74&&w<.52)return 34;if(t>.69){if(w>.75)return v>.59?32:(p>.27?31:13);if(w>.59)return p<-.25?39:14;if(w>.36)return 15;if(w>.24)return p>.28?41:p<-.25?33:18;if(w<.12&&h<22)return 35;return p>.0?17:16}if(t>.59&&w<.32)return v>.54?33:46;if(w<.32)return p>.18?49:19;if(w>.80)return p<-.22?38:p>.16?28:7;if(w>.67)return p>.35?21:p<-.35?25:p>.05?6:39;if(w>.53)return p>.36?40:p<-.36?45:p>.05?5:4;if(w>.43)return t>.56?27:p>.24?29:4;return p>.1?24:46;}\nfunction surface(x,z,f){f=f||fields(x,z);let b=biome(f,x,z),c=palette[b].slice(); // Soft ecotones in climate space rather than hard colour polygons.\nfor(let k=0;k<4;k++){let off=k%2?.027:-.027,ff={...f,temp:clamp(f.temp+(k<2?off:0)),wet:clamp(f.wet+(k>=2?off:0)),patch:f.patch+off*2,h:f.h+(k%2?.65:-.65)};let p=palette[biome(ff,x,z)];for(let i=0;i<3;i++)c[i]+= (p[i]-palette[b][i])*.15;}\nlet grain=fb(x*.033,z*.033,4,2)*.065,band=Math.sin(f.h*.26+fb(x*.03,z*.03,45,2)*2)*.035;if([18,20,33,34,44,51].includes(b))grain+=band;return c.map(v=>clamp(v+grain));}\nfunction height(x,z){return fields(x,z).h}function normal(x,z,step=1.5){let a=height(x-step,z)-height(x+step,z),b=2*step,c=height(x,z-step)-height(x,z+step),l=Math.hypot(a,b,c);return[a/l,b/l,c/l]}\nfunction weather(x,z,t){let a=fb(x*.00045+t*.0005,z*.00045-t*.00022,679,3)*.5+.5,b=fields(x,z);let cloud=S(.28,.73,a),snow=S(.52,.78,a)*S(.36,.68,b.wet)*(1-S(.18,.29,b.temp));return {cloud,snow,wind:.22+cloud*.58,fog:cloud*.35+S(.74,.95,b.wet)*.16};}\n\nfunction packTerrain(a){const n=a.length/9,out=new Uint8Array(n*20),v=new DataView(out.buffer);for(let i=0;i<n;i++){let j=i*9,k=i*20;for(let t=0;t<3;t++){v.setFloat32(k+t*4,a[j+t],true);v.setInt8(k+12+t,Math.round(clamp(a[j+3+t],-1,1)*127));v.setUint8(k+16+t,Math.round(clamp(a[j+6+t])*255));}}return out;}\nfunction halfPositive(x){if(!(x>0))return 0;let e=Math.floor(Math.log2(x));if(e< -14)return Math.round(x*16777216);if(e>15)return 0x7bff;return Math.min(0x7bff,((e+15)<<10)+Math.round((x/2**e-1)*1024));}\nfunction packInstances(a){const n=a.length/7,out=new Uint8Array(n*20),v=new DataView(out.buffer);for(let i=0;i<n;i++){let j=i*7,k=i*20;for(let t=0;t<3;t++)v.setFloat32(k+t*4,a[j+t],true);for(let t=0;t<4;t++)v.setUint16(k+12+t*2,halfPositive(a[j+3+t]),true);}return out;}\nfunction packWater(a,indices){if(!indices.length)return {vertices:new Float32Array(0),indices:new Uint16Array(0)};let map=new Int32Array(a.length/9);map.fill(-1);let list=[],out=new Uint16Array(indices.length);for(let i=0;i<indices.length;i++){let j=indices[i];if(map[j]<0){map[j]=list.length/6;let k=j*9;list.push(a[k],a[k+1],a[k+2],a[k+6],a[k+7],a[k+8]);}out[i]=map[j];}return {vertices:new Float32Array(list),indices:out};}\n\n\n// Atmosphere profiles: horizon RGB, distance-fog multiplier, ground-mist density, height in metres,\n// wind, surf/water, birds, insects, night crickets. All 52 biome IDs are explicitly assigned.\nconst airGroups=[\n ['Open sea',[.58,.76,.83],1.04,.0016,22,[.52,.96,.07,.01,.01]],\n ['Coastal air',[.72,.82,.79],.94,.0014,15,[.48,.78,.22,.09,.08]],\n ['Wetland haze',[.64,.76,.69],.70,.0050,9,[.19,.35,.55,.65,.80]],\n ['Meadow air',[.76,.82,.73],1.10,.0018,7,[.38,.06,.64,.47,.70]],\n ['Woodland mist',[.62,.75,.66],.86,.0037,10,[.29,.04,.79,.36,.63]],\n ['Ancient canopy',[.55,.69,.62],.70,.0050,14,[.20,.08,.79,.47,.68]],\n ['Boreal air',[.66,.77,.78],1.02,.0028,11,[.42,.05,.34,.08,.09]],\n ['Alpine clarity',[.72,.82,.88],1.24,.0011,16,[.82,.03,.18,.04,.02]],\n ['Snow and ice',[.73,.84,.92],.96,.0021,20,[.80,.04,.06,.01,.01]],\n ['Tropical mist',[.62,.80,.70],.68,.0055,13,[.19,.16,.88,.89,.83]],\n ['Dry savanna',[.83,.77,.57],1.03,.0016,10,[.49,.01,.27,.48,.37]],\n ['Desert dust',[.88,.71,.51],.85,.0020,19,[.78,.00,.06,.08,.10]],\n ['Volcanic haze',[.68,.65,.68],.80,.0031,18,[.72,.00,.07,.03,.02]],\n ['Autumn air',[.84,.76,.65],.97,.0026,8,[.36,.04,.57,.24,.48]],\n ['Cloud forest',[.68,.81,.79],.53,.0060,25,[.40,.14,.58,.56,.56]],\n ['Freshwater shore',[.68,.81,.78],.80,.0035,9,[.23,.70,.55,.51,.67]],\n ['Flower heath',[.79,.76,.84],1.02,.0021,8,[.42,.04,.48,.57,.57]],\n ['Crystal highlands',[.72,.77,.89],1.06,.0017,18,[.66,.02,.12,.05,.07]]\n];\nconst airMap=[0,1,1,2,3,3,4,5,6,7,8,8,8,9,9,10,11,11,11,10,12,4,2,1,16,13,1,10,5,4,13,14,14,11,12,11,8,8,2,5,16,11,1,2,17,3,10,15,15,6,8,7];\nconst atmosphereProfiles=airMap.map((k,i)=>{let a=airGroups[k],col=palette[i];return {name:a[0],tint:a[1].map((v,j)=>mix(v,col[j],.10)),range:a[2]*(.96+(i%5)*.02),mist:a[3],height:a[4],sound:a[5].slice()};});\nfunction atmosphere(x,z){let tint=[0,0,0],sound=[0,0,0,0,0],range=0,mist=0,h=0,base=0,weight=0;let center=fields(x,z),id=biome(center,x,z);\n for(let [dx,dz,w] of [[0,0,4],[-28,0,1],[28,0,1],[0,-28,1],[0,28,1]]){let f=dx||dz?fields(x+dx,z+dz):center,p=atmosphereProfiles[biome(f,x+dx,z+dz)];for(let j=0;j<3;j++)tint[j]+=p.tint[j]*w;for(let j=0;j<5;j++)sound[j]+=p.sound[j]*w;range+=p.range*w;mist+=p.mist*w;h+=p.height*w;base+=Math.max(f.h,f.water)*w;weight+=w;}\n return {name:atmosphereProfiles[id].name,tint:tint.map(v=>v/weight),sound:sound.map(v=>v/weight),range:range/weight,mist:mist/weight,height:h/weight,base:base/weight,water:center.water,temp:center.temp,wet:center.wet};\n}\n\ng.World={atmosphere,atmosphereProfiles,packTerrain,packInstances,packWater,setSeed,hash,noise,fb,fields,height,biome,surface,normal,biomes:B,clamp,mix,S,weather};})(typeof self!=='undefined'?self:globalThis);\n\n\nconst W=World,SIZE=128,COUNT=53;\n// A common placement grid for all LODs: retain horizontal positions and scale.\nconst canopy={3:[19,22],4:[0,17],5:[0,17],6:[0,0,17,3],7:[0,16,1,23],8:[1,1,22],9:[1,20],12:[20,23],13:[4,4,5,22],14:[7,4],15:[6,6,21],16:[8,21],17:[8],18:[8,21],19:[6,20],21:[2,2,0],22:[19,5,22],24:[1,20],25:[3,3,18],26:[5,20],27:[20,6,0],28:[16,16,1],29:[17,17,1],30:[18,18,1],31:[22,4,16],32:[4,22],33:[21,8],34:[23],35:[],37:[23,1],38:[19,23],39:[17,0,19],40:[20],41:[21,21,8],43:[19,22],44:[23],45:[0,6],46:[20,6],47:[19,19,17],49:[20,20,1],51:[20]};\nconst density={3:.10,4:.03,5:.03,6:.26,7:.44,8:.38,9:.06,12:.035,13:.50,14:.45,15:.10,16:.025,17:.009,18:.03,19:.045,21:.30,22:.28,24:.06,25:.33,26:.02,27:.12,28:.24,29:.32,30:.24,31:.45,32:.21,33:.025,34:.015,37:.02,38:.09,39:.35,40:.025,41:.10,43:.15,44:.01,45:.02,46:.03,47:.15,49:.20,51:.015};\nconst floorPlants={3:[13,13,24],4:[11,11,12,12],5:[12,12,11],6:[11,24,14,32],7:[24,24,14,32,11],8:[11,32,14],9:[11,12,31],12:[31,11],13:[24,24,10,11],14:[24,11,32],15:[11,11,25],16:[25],17:[25],18:[25],19:[11,31],21:[12,11,24],22:[13,24],24:[31,31,11],25:[14,24,11],26:[13,11],27:[26,11,25],28:[24,32,14],29:[11,24,14],30:[11,12,14],31:[24,32,24],32:[24,32],33:[25],35:[],37:[32],38:[31,13,32],39:[24,24,24,14],40:[26,26,26,11],41:[25,11],43:[13,13,24],44:[15],45:[27,27,11],46:[11,25],47:[13,11,12],49:[11,31],51:[32]};\nconst solid=new Set([0,1,2,3,4,5,6,7,8,9,16,17,18,19,20,21,22,23,34,35,36,37,38,39,42,43]);\n// Open grasslands, understory, drylands. Unlisted biomes keep their native surface.\nconst cover={3:.64,4:1,5:1,6:.90,7:.51,8:.48,9:.91,12:.29,13:.63,14:.69,15:.84,\n 19:.40,21:1,22:.44,24:.76,25:.60,27:.79,28:.52,29:.90,30:.87,31:.54,38:.39,\n 39:.88,40:.85,43:.76,45:.92,46:.68,47:.88,49:.42};\n\n// Sample the actual two triangles drawn in a grid cell. Small plants otherwise\n// float above the ground or sink into it where the height function curves.\nfunction surfaceY(verts,N,u,v){\n let i=Math.min(N-1,Math.floor(u)),j=Math.min(N-1,Math.floor(v)),k=(j*(N+1)+i)*9+1;\n let a=verts[k],b=verts[k+9],c=verts[k+9*(N+1)],d=verts[k+9*(N+2)];\n u-=i;v-=j;\n return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);\n}\n\nself.onmessage=e=>{let {cx,cz,lod,seed,epoch}=e.data;W.setSeed(seed);let N=lod===0?48:lod===1?24:8,step=SIZE/N,ox=cx*SIZE,oz=cz*SIZE;let verts=new Float32Array((N+1)*(N+1)*9),water=new Float32Array((N+1)*(N+1)*9),idx=[],wi=[],hmin=1e5,hmax=-1e5,fs=[];\nfor(let j=0;j<=N;j++)for(let i=0;i<=N;i++){let x=ox+i*step,z=oz+j*step,f=W.fields(x,z),k=j*(N+1)+i;fs[k]=f;hmin=Math.min(hmin,f.h);hmax=Math.max(hmax,f.h)}\n// Normal samples use already computed interior heights, independent boundary samples at edge.\nfor(let j=0;j<=N;j++)for(let i=0;i<=N;i++){let k=j*(N+1)+i,x=ox+i*step,z=oz+j*step,f=fs[k],h=f.h,a=(i?fs[k-1].h:W.height(x-step,z))-(i<N?fs[k+1].h:W.height(x+step,z)),b=2*step,c=(j?fs[k-N-1].h:W.height(x,z-step))-(j<N?fs[k+N+1].h:W.height(x,z+step)),l=Math.hypot(a,b,c),n=[a/l,b/l,c/l];verts.set([x,h,z,...n,...W.surface(x,z,f)],k*9);water.set([x,f.water+.035,z,0,1,0,h-f.water,f.temp,0],k*9)}\nfor(let j=0;j<N;j++)for(let i=0;i<N;i++){let a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;idx.push(a,c,b,b,c,d);if(Math.min(...[a,b,c,d].map(k=>water[k*9+6]))<-.025)wi.push(a,c,b,b,c,d)}\nlet arr=Array.from(verts);let edges=[Array.from({length:N+1},(_,i)=>i),Array.from({length:N+1},(_,i)=>i*(N+1)+N),Array.from({length:N+1},(_,i)=>N*(N+1)+N-i),Array.from({length:N+1},(_,i)=>(N-i)*(N+1))];for(let edge of edges){let base=arr.length/9;for(let a of edge){let v=arr.slice(a*9,a*9+9);v[1]-=13;arr.push(...v)}for(let i=0;i<N;i++){let a=edge[i],b=edge[i+1],c=base+i,d=c+1;idx.push(a,b,c,b,d,c,a,c,b,b,c,d)}}verts=new Float32Array(arr);\nlet contacts=[];let batches=Array.from({length:COUNT},()=>[]),colliders=[];function put(type,x,z,s,yaw,variation,sy,h){\n // Water lilies float. Every other root belongs to this particular mesh.\n if(type!==28)h=surfaceY(verts,N,(x-ox)/step,(z-oz)/step);\n if(lod===0&&type!==28&&type!==29&&type!==30&&type!==52){\n let radius=type===16?2.5:type===9||type===47?1.25:type===38?2.1:\n    type<9||type>=16&&type<=23?1.35:type===10||type===24?.68:type===11||type===12?.28:.45;\n contacts.push(x,z,radius*s,type,h);\n}\nbatches[type].push(x,h,z,s,sy,yaw,variation);if(solid.has(type)&&lod===0&&s>.65){let radius=type===16?.9:type===38?1.4:type>=34?.55:type===9?.67:.23;colliders.push(x,z,s*radius,h,sy*(type===16?19:type>=34?3:3.8))}}\nlet spacing=5;for(let j=Math.floor(oz/spacing);j<Math.ceil((oz+SIZE)/spacing);j++)for(let i=Math.floor(ox/spacing);i<Math.ceil((ox+SIZE)/spacing);i++){let x=(i+.12+W.hash(i,j,12)*.76)*spacing,z=(j+.12+W.hash(i,j,13)*.76)*spacing;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;if(W.hash(i,j,77)>(lod===0?1:lod===1?.72:.28))continue;let f=W.fields(x,z),b=W.biome(f,x,z),r=W.hash(i,j,11),s=.65+W.hash(i,j,14)*.85,yaw=W.hash(i,j,15)*6.283,tint=.79+W.hash(i,j,17)*.36,sy=s*(.80+W.hash(i,j,29)*.45),dep=f.water-f.h;let types=canopy[b]||[],cluster=.35+W.S(-.35,.35,W.fb(x*.018,z*.018,200,3))*1.35;if(dep>.35){\n if(lod===0&&dep>.55&&dep<16&&f.temp>.24&&r<.38+.24*cluster){\n  const coral=f.water<.2&&f.temp>.45&&W.hash(i,j,301)<(b===42?.72:.37);\n  put(coral?29:30,x,z,s,yaw,tint,Math.min(sy*1.26,dep*(coral?.62:.44)),f.h);\n  // Low outgrowths break up the silhouettes of the larger reef colonies.\n  if(dep>2&&r<.49){\n   const dx=Math.cos(yaw)*s*.77,dz=Math.sin(yaw)*s*.77;\n   for(const sign of [-1,1]){\n    const px=x+dx*sign,pz=z+dz*sign;\n    if(px<ox||px>=ox+SIZE||pz<oz||pz>=oz+SIZE)continue;\n    const size=s*(.44+.16*sign);\n    put(coral&&sign===1?29:30,px,pz,size,yaw+sign,.85+r,size*.83,f.h);\n   }\n  }\n }\n continue}let slope=(r<(density[b]||0)*cluster||r>.77)?W.normal(x,z,2)[1]:1; /* LOD-independent slope */if(types.length&&r<(density[b]||0)*cluster&&slope>.67){let t=types[Math.floor(W.hash(i,j,19)*types.length)];if(t===16){s*=.9+W.hash(i,j,41)*.6;sy=s*(.9+W.hash(i,j,42)*.25)}put(t,x,z,s,yaw,tint,sy,f.h)}else if(r>.965||slope<.65&&r>.77||[11,18,20,23,32,33,34,37,44,51].includes(b)&&r>.85){let t=({18:36,20:34,32:35,33:36,34:34,37:38,44:39,51:38})[b]||9;put(t,x,z,s*(.5+W.hash(i,j,21)*1.15),yaw,tint,sy,f.h)}else if(lod<2&&r>.89&&types.length)put([7,28,39].includes(b)?41:10,x,z,s*.7,yaw,tint,sy*.7,f.h)}\nif(lod===0){let sp=1.8;for(let j=Math.floor(oz/sp);j<Math.ceil((oz+SIZE)/sp);j++)for(let i=Math.floor(ox/sp);i<Math.ceil((ox+SIZE)/sp);i++){let r=W.hash(i,j,41);if(r>.80)continue;let x=(i+W.hash(i,j,42))*sp,z=(j+W.hash(i,j,43))*sp;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),dep=f.water-f.h;if(dep>.1){if(dep<1.1&&f.water>1&&r<.08&&f.temp>.4)put(28,x,z,.8,W.hash(i,j,45)*6.28,1,.8,f.water+.035);\n else if(dep>.42&&dep<14&&r<.23&&f.temp>.24){\n  let size=.22+.37*W.hash(i,j,303);\n  put(30,x,z,size,W.hash(i,j,45)*6.28,.95+r,Math.min(size*.64,dep*.38),f.h);\n }\n continue}let a=floorPlants[b];if(!a?.length)continue;let chance=.16+W.S(-.25,.35,W.noise(x*.05,z*.05,212))*.60;if(r>chance)continue;let t=a[Math.floor(W.hash(i,j,47)*a.length)],s=.55+W.hash(i,j,44)*.95;put(t,x,z,s,W.hash(i,j,45)*6.28,.82+W.hash(i,j,46)*.29,s,f.h)}}\n// Landmark positions and scale are deterministic at regional scale, independent of LOD.\nfor(let j=Math.floor(oz/80);j<Math.ceil((oz+SIZE)/80);j++)for(let i=Math.floor(ox/80);i<Math.ceil((ox+SIZE)/80);i++){let x=(i+.18+W.hash(i,j,511)*.64)*80,z=(j+.18+W.hash(i,j,512)*.64)*80;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),r=W.hash(i,j,513),a=({2:[40,38],6:[38,41],7:[16,41],11:[37,39],13:[16,35],16:[33,36],17:[33,36],18:[33,36],20:[34,34],23:[38,40],26:[40],28:[16,41],31:[16,35],32:[35,43],33:[33,36],34:[34],36:[37],37:[37,38],41:[33,36],42:[29],44:[39,39],49:[38],51:[38,39]})[b];if(a&&r<.37&&f.water-f.h<.15){let t=a[Math.floor(W.hash(i,j,514)*a.length)],s=.9+W.hash(i,j,515)*1.8;put(t,x,z,s,W.hash(i,j,516)*6.28,.95,s,f.h)}}\n\n// Living details: same world-cell positions at every terrain resolution.\nfor(let j=Math.floor(oz/8);j<Math.ceil((oz+SIZE)/8);j++)for(let i=Math.floor(ox/8);i<Math.ceil((ox+SIZE)/8);i++){\n let x=(i+.1+W.hash(i,j,1201)*.8)*8,z=(j+.1+W.hash(i,j,1202)*.8)*8;\n if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;\n let r=W.hash(i,j,1203);if(r>.52)continue;\n let f=W.fields(x,z),b=W.biome(f,x,z),dep=f.water-f.h,t=-1;\n if(f.temp<.28&&[10,11,12,36,37,50,51].includes(b)&&dep<.15&&r<.12)t=48;\n else if(dep>-.5&&dep<.48&&f.temp>.3&&f.wet>.42&&r<.48)t=45;\n else if(dep<-.1&&[4,5,9,21,30,40,45].includes(b)&&r<.36)t=44;\n else if(dep<-.1&&[6,7,8,13,25,28,29,31,39].includes(b)&&r<.10)t=46;\n else if(dep<-.1&&f.wet>.53&&r<.14)t=47;\n if(t<0||lod===2&&t<47||lod===1&&t<46&&W.hash(i,j,1204)>.55)continue;\n if(W.normal(x,z,2)[1]<.75)continue;\n let s=.65+W.hash(i,j,1205)*.8;\n put(t,x,z,s,W.hash(i,j,1206)*6.283,.86+W.hash(i,j,1207)*.22,s,f.h);\n}\n\n// Regional discoveries. World-space cell ownership prevents duplicates at chunk boundaries.\nfor(let j=Math.floor(oz/12);j<Math.ceil((oz+SIZE)/12);j++)for(let i=Math.floor(ox/12);i<Math.ceil((ox+SIZE)/12);i++){\n let x=(i+.12+.76*W.hash(i,j,1401))*12,z=(j+.12+.76*W.hash(i,j,1402))*12;\n if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let r=W.hash(i,j,1403);if(r>.35)continue;\n let f=W.fields(x,z),b=W.biome(f,x,z),d=f.water-f.h,t=-1;\n if(d<-.12&&[9,12,19,23,24,26,27,37,49,51].includes(b)&&r<.16)t=49;\n else if(d<-.15&&[16,17,18,19,20,23,32,33,34,41,44,51].includes(b)&&r<.10)t=50;\n else if(d<-.12&&[6,7,8,13,21,25,28,29,31,38,39].includes(b)&&f.wet>.53&&r<.27)t=51;\n else if(d<.12&&d> -3.2&&[2,23,26].includes(b)&&r<.35)t=52;\n if(t<0||lod===2&&t>50||lod===1&&t===52)continue;\n if(W.normal(x,z,2)[1]<.68)continue;let s=.7+W.hash(i,j,1404)*.85;\n put(t,x,z,s,W.hash(i,j,1405)*6.283,.85+W.hash(i,j,1406)*.26,s,f.h);\n}\n// Small stream cascades follow actual sampled terrain, with a separate animated water-material flag.\n// The ribbon is generated only near a wet source, on descending slopes. No fluid simulation.\nlet ribbons=[],cascadeCount=0;\nif(lod<2){\n for(let j=Math.floor(oz/24);j<Math.ceil((oz+SIZE)/24);j++)for(let i=Math.floor(ox/24);i<Math.ceil((ox+SIZE)/24);i++){\n let x=(i+.15+.7*W.hash(i,j,1411))*24,z=(j+.15+.7*W.hash(i,j,1412))*24;\n if(x<ox+2||x>=ox+SIZE-2||z<oz+2||z>=oz+SIZE-2)continue;\n let f=W.fields(x,z),dep=f.water-f.h;if(f.temp<.27||f.wet<.48||f.water<1||dep<.10||dep>4.5)continue;\n let best=null;\n for(let k=0;k<8;k++){let a=k*Math.PI/4,dx=Math.cos(a),dz=Math.sin(a),end=W.fields(x+dx*8,z+dz*8);let drop=f.water-Math.max(end.h,end.water);if(drop>1.6&&(!best||drop>best.drop))best={dx,dz,drop};}\n if(!best)continue;\n let {dx,dz}=best,rows=[],prev=f.water+.11;\n for(let k=0;k<=8;k++){let px=x+dx*k,pz=z+dz*k,q=W.fields(px,pz),w=.52+(k/8)*.25,lx=px-dz*w,lz=pz+dx*w,rx=px+dz*w,rz=pz-dx*w;\n let lh=Math.max(W.height(lx,lz),q.water)+.13,rh=Math.max(W.height(rx,rz),q.water)+.13;\n if(k&&Math.max(lh,rh)>prev+.30)break;\n prev=Math.max(lh,rh);rows.push([lx,lh,lz,0,1,0,-(1+k*.18),q.temp,1,rx,rh,rz,0,1,0,-(1+k*.18),q.temp,1]);}\n if(rows.length<5||rows[0][1]-prev<1.2)continue;\n let base=water.length/9+ribbons.length/9;for(let row of rows)ribbons.push(...row);\n for(let k=0;k<rows.length-1;k++){let a=base+k*2;wi.push(a,a+2,a+1,a+1,a+2,a+3);}\n cascadeCount++;\n }\n}\nif(ribbons.length){let combined=new Float32Array(water.length+ribbons.length);combined.set(water);combined.set(ribbons,water.length);water=combined;}\nlet indices=new Uint16Array(idx),packedWater=W.packWater(water,wi),waterIndices=packedWater.indices,instances=batches.map(a=>W.packInstances(a)),co=new Float32Array(colliders);verts=W.packTerrain(verts);\n// The two padding bytes carry the meadow mask and tuft growth. Skirts\n// have the same material as their top edge but never spawn geometry.\nfor(let k=0;k<fs.length;k++){\n let f=fs[k],x=ox+(k%(N+1))*step,z=oz+Math.floor(k/(N+1))*step,b=W.biome(f,x,z);\n let mask=(cover[b]||0)*W.S(.04,.58,f.h-f.water)*W.S(.69,.94,verts[k*20+13]/127);\n let growth=.54+.52*W.noise(x*.105,z*.105,920)+.25*W.noise(x*.27,z*.27,921);\n // Signed normal padding carries seabed depth wherever grass cannot grow.\n verts[k*20+15]=f.water>f.h?-Math.min(127,Math.ceil((f.water-f.h)*8)):Math.round(127*W.clamp(growth));\n verts[k*20+19]=Math.round(255*mask);\n}\nlet skirt=fs.length;\nfor(let edge of edges)for(let k of edge){\n verts[skirt*20+15]=verts[k*20+15];verts[skirt*20+19]=verts[k*20+19];skirt++;\n}\nlet stamps=new Float32Array(contacts);\nconst hydro=lod===0&&waterIndices.length?new Float32Array(fs.length*2):null;\nif(hydro)for(let i=0;i<fs.length;i++){\n hydro[i*2]=fs[i].water;hydro[i*2+1]=fs[i].temp;\n}\nwater=packedWater.vertices;self.postMessage({cx,cz,lod,epoch,cells:N,hydro,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax,cascadeCount,stamps},[...(hydro?[hydro.buffer]:[]),stamps.buffer,verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};\n"],{type:"text/javascript"}));</script><script>/* VERDANT II: continuous deterministic geography, climate and regional geology. Metres. */
+<div id="inventoryCount"></div><div id="inventorySlots" aria-label="Inventory slots"></div><div class="inventory-detail"><span id="inventoryDetail"></span><button type="button" id="eatBerry" hidden>Eat berry</button></div></div></section><div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">THE LIVING FRONTIERS / 3.7</div><h1>VERDANT<span>.</span></h1><p class="tagline">Go where the land takes you.</p><p class="description">Explore forests, peaks and changing skies. Press E to gather and left-click to attack. Switch weapons with X or choose one in your inventory (I).</p><p class="touch-help">Move with the joystick. Drag the landscape to look around. Tap the hotbar to choose your weapon.</p><button id="start" class="primary" disabled>Generating landscape…</button><div class="settings"><label>Graphics<select id="quality"><option value="balanced">Balanced</option><option value="high">High · fine detail</option><option value="low">Low · compatibility</option></select></label><label>World seed<input id="seed" type="number" value="924" step="1"></label><label>Time of day<select id="timeMode"><option value="cycle">Living day cycle</option><option value="dawn">Dawn</option><option value="morning">Morning</option><option value="noon">Midday</option><option value="sunset">Golden hour</option><option value="night">Night</option></select></label><label>Day cycle length<select id="cycleLength"><option value="720">12 minutes · default</option><option value="240">4 minutes · fast</option><option value="1440">24 minutes · slow</option></select></label><label>Ambience volume<input id="ambience" type="range" min="0" max="100" step="5" value="45" aria-label="Ambient sound volume"></label><label>Look sensitivity<input id="sens" type="range" min="0.5" max="2.5" step="0.1" value="1"></label><label class="outfit">Outfit<select id="outfit"><option value="trail">Trail scout</option><option value="base">Base character</option></select></label></div><div id="status" role="status">Preparing terrain workers…</div></div></div><div id="error" hidden></div><script>window.VERDANT_WORKER_URL=URL.createObjectURL(new Blob(["/* VERDANT II: continuous deterministic geography, climate and regional geology. Metres. */\n(function(g){'use strict';\nconst clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t)},S=(a,b,x)=>smooth((x-a)/(b-a));\nlet SEED=924;function setSeed(v){SEED=v|0}function hash(x,z,s=0){let h=Math.imul(x|0,374761393)+Math.imul(z|0,668265263)+Math.imul(SEED+s,1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}function noise(x,z,s=0){let ix=Math.floor(x),iz=Math.floor(z),u=smooth(x-ix),v=smooth(z-iz);return mix(mix(hash(ix,iz,s),hash(ix+1,iz,s),u),mix(hash(ix,iz+1,s),hash(ix+1,iz+1,s),u),v)*2-1}function fb(x,z,s=0,n=4){let sum=0,a=.55;for(let i=0;i<n;i++){sum+=noise(x,z,s+i*37)*a;x=x*2.03+13.1;z=z*2.03-7.3;a*=.49}return sum}\nfunction ridged(x,z,s){let a=.55,v=0;for(let i=0;i<4;i++){v+=(1-Math.abs(noise(x,z,s+i*31)))**2*a;x=x*2.08+11;z=z*2.08-9;a*=.48}return v}\n// A continuous island/continent field, regional uplift, valley erosion approximation and climate bands.\nfunction relief(x,z){let wx=x+fb(x*.00065,z*.00065,100,3)*430,wz=z+fb(x*.00065,z*.00065,200,3)*430;let cont=fb(wx*.00024,wz*.00024,19,4),land=S(-.24,.08,cont),uplift=S(.02,.42,fb(wx*.00072,wz*.00072,125,4)),ridge=ridged(wx*.0019,wz*.0019,31),hill=fb(wx*.0025,wz*.0025,88,3),geology=fb(wx*.00048,wz*.00048,334,3)*.5+.5;\nlet h=-25+land*(37+cont*83+hill*38)+land*uplift*(30+ridge*250);let hot=clamp(.53+fb(wx*.00024,wz*.00024,61,4)*1.05+Math.sin(z*.00021)*.29),wet=clamp(.51+fb(wx*.00052,wz*.00052,73,4)*1.15+Math.sin(x*.00014+1.1)*.13);let dry=S(.53,.79,hot)*(1-S(.25,.47,wet));let dune= dry*(1-S(.22,.54,uplift))*land;h+=dune*(Math.sin(wx*.037+Math.sin(wz*.014)*2.5)*4+Math.sin(wx*.012-wz*.023)*5);let mesa=dry*S(.48,.68,geology)*land;let terrace=4.7;h=mix(h,Math.floor(h/terrace)*terrace+terrace*S(.2,.78,(h/terrace)-Math.floor(h/terrace)),mesa*.78);let karst=S(.59,.79,wet)*S(.42,.7,hot)*S(.58,.77,geology)*land;h+=karst*ridged(x*.006,z*.006,811)**5*65;\nlet volcanic=S(.68,.83,geology)*land;let crater=1-Math.abs(noise(wx*.0015,wz*.0015,442));h+=volcanic*(crater**5*85- (1-S(.02,.16,Math.abs(crater-.90)))*17);h+=fb(x*.018,z*.018,56,3)*(2.2+uplift*5)+noise(x*.18,z*.18,57)*.25;\n// A handcrafted *distribution* at spawn, not authored geometry: all details remain seeded.\nlet near=1-S(450,1500,Math.hypot(x,z));let lake=Math.exp(-((x+220)**2/26000+(z+190)**2/39000))*47;let peaks=Math.exp(-((x-470)**2/100000+(z+600)**2/150000))*(75+ridge*120)+Math.exp(-((x+650)**2/150000+(z+850)**2/180000))*(40+ridge*85);let local=19+Math.sin(x*.005)*5+Math.cos(z*.004+1.1)*6+fb(x*.007,z*.007,12,4)*12+peaks-lake;h=mix(h,local,near);hot=mix(hot,.57,near*.85);wet=mix(wet,.65,near*.7);\nreturn {h,hot,wet,uplift:Math.max(uplift,near*S(60,150,h)),geology,wx,wz,near,land};}\nfunction fields(x,z){let r=relief(x,z),{h,hot,wet,uplift,geology,wx,wz,near,land}=r;\n// Branching warped contour valleys. Water follows locally varying channel elevation, not sea level.\nlet river=Math.abs(noise(wx*.00092,wz*.00092,321)+.17*noise(wx*.004,wz*.004,322));let flood=(1-S(.025,.105,river))*S(3,18,h)*(1-uplift*.75)*S(.22,.55,wet)*(1-near*.88);let floor=h-7-flood*8;let level=Math.max(0,floor+3.0);h=mix(h,floor,flood);let water=level*S(.63,.90,flood);\n// Regionally sparse inland basins. Each has a constant surface height; overlap is deterministic.\nlet cell=880,ix=Math.floor(x/cell),iz=Math.floor(z/cell);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){let a=ix+i,b=iz+j;if(hash(a,b,781)>.22)continue;let cx=(a+.18+.64*hash(a,b,782))*cell,cz=(b+.18+.64*hash(a,b,783))*cell,rx=65+hash(a,b,784)*120,rz=55+hash(a,b,785)*105,dist=Math.hypot((x-cx)/rx,(z-cz)/rz);if(dist>=1.5)continue;let center=relief(cx,cz);if(center.h<10||center.h>125||center.wet<.34)continue;let lakeLevel=center.h-5,blend=1-S(.77,1.5,dist);h=mix(h,lakeLevel-7+dist*dist*6.5,blend);water=Math.max(water,lakeLevel*(1-S(1.02,1.35,dist)));}\nlet temp=clamp(hot-h*.0019),moist=clamp(wet+S(.08,.65,flood)*.14+S(0,30,water-h)*.13+noise(x*.008,z*.008,900)*.045);return {h,temp,wet:moist,mountain:uplift,volcanic:geology,river,water:Math.max(0,water),geology,land,patch:noise(x*.003,z*.003,901)};}\nconst B=[['Deep Ocean','#17465d'],['Kelp Coast','#417d79'],['Golden Beach','#e5cd92'],['Salt Marsh','#80996c'],['Temperate Meadow','#73ac53'],['Wildflower Prairie','#85b95a'],['Oak Woodland','#579551'],['Ancient Forest','#346d50'],['Boreal Taiga','#50786a'],['Alpine Meadow','#92ab64'],['Snowfield','#e1e9e7'],['Glacier Peaks','#b4d3dd'],['Arctic Tundra','#a6a69b'],['Tropical Rainforest','#488c52'],['Bamboo Grove','#82a84d'],['Savanna','#c1ac63'],['Red Desert','#c87a49'],['Sand Sea','#e4bf7e'],['Badlands','#b76e50'],['Highland Scrub','#a49c72'],['Volcanic Highlands','#615d62'],['Cherry Blossom Valley','#76ac59'],['Mangrove Wetland','#648d72'],['Rocky Coast','#959d94'],['Heather Moor','#a18b9c'],['Autumn Forest','#ac8a56'],['Coastal Dunes','#d6bd83'],['Mediterranean Hills','#a3a879'],['Sequoia Cathedral','#55724b'],['Silver Birch Grove','#9cad78'],['Aspen Highlands','#c4b26a'],['Cloud Forest','#759b83'],['Limestone Karst','#b4b8a0'],['Painted Canyon','#cb8a6a'],['Obsidian Fields','#514e56'],['Salt Flats','#e5d7b9'],['Ice Fjord','#b0c6cc'],['Glacial Moraine','#929da2'],['Peat Bog','#736f5b'],['Fern Gully','#4b9b61'],['Lavender Heath','#889766'],['Joshua Desert','#c6ac75'],['Coral Lagoon','#6cb2a6'],['Emerald Wetlands','#73a77d'],['Crystal Barrens','#98a3bd'],['Sunflower Steppe','#c3b465'],['Rainshadow Steppe','#b5a083'],['River Floodplain','#74ae63'],['Freshwater Lake','#457d83'],['Juniper Plateau','#929b70'],['Frozen Lake','#bfd4da'],['Alpine Scree','#9da3a0']];\nconst rgb=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255],palette=B.map(b=>rgb(b[1]));\nfunction biome(f,x,z){let {h,temp:t,wet:w,geology:v,water,patch:p,mountain:m}=f;let dep=water-h;if(dep>1.1){if(water>1)return t<.22?50:48;if(h<-16)return 0;if(t>.71&&h>-7)return 42;if(t<.23)return 36;return 1}if(h<2.5){if(t>.68&&w>.62)return 22;if(t<.23)return 36;if(p>.28)return 23;if(p<-.23)return 26;return 2}if(dep>-.75&&water>2)return 47;if(h<8&&w>.72)return t>.61?43:3;if(h>125&&t<.24)return 11;if(h>75&&t<.29)return 10;if(h>98&&m>.42)return v>.74?44:51;if(h>65)return v>.70?20:(p>.24?30:9);if(t<.19)return 12;if(t<.34)return w>.50?(p>.25?29:8):(p<-.18?37:24);if(v>.74&&w<.52)return 34;if(t>.69){if(w>.75)return v>.59?32:(p>.27?31:13);if(w>.59)return p<-.25?39:14;if(w>.36)return 15;if(w>.24)return p>.28?41:p<-.25?33:18;if(w<.12&&h<22)return 35;return p>.0?17:16}if(t>.59&&w<.32)return v>.54?33:46;if(w<.32)return p>.18?49:19;if(w>.80)return p<-.22?38:p>.16?28:7;if(w>.67)return p>.35?21:p<-.35?25:p>.05?6:39;if(w>.53)return p>.36?40:p<-.36?45:p>.05?5:4;if(w>.43)return t>.56?27:p>.24?29:4;return p>.1?24:46;}\nfunction surface(x,z,f){f=f||fields(x,z);let b=biome(f,x,z),c=palette[b].slice(); // Soft ecotones in climate space rather than hard colour polygons.\nfor(let k=0;k<4;k++){let off=k%2?.027:-.027,ff={...f,temp:clamp(f.temp+(k<2?off:0)),wet:clamp(f.wet+(k>=2?off:0)),patch:f.patch+off*2,h:f.h+(k%2?.65:-.65)};let p=palette[biome(ff,x,z)];for(let i=0;i<3;i++)c[i]+= (p[i]-palette[b][i])*.15;}\nlet grain=fb(x*.033,z*.033,4,2)*.065,band=Math.sin(f.h*.26+fb(x*.03,z*.03,45,2)*2)*.035;if([18,20,33,34,44,51].includes(b))grain+=band;return c.map(v=>clamp(v+grain));}\nfunction height(x,z){return fields(x,z).h}function normal(x,z,step=1.5){let a=height(x-step,z)-height(x+step,z),b=2*step,c=height(x,z-step)-height(x,z+step),l=Math.hypot(a,b,c);return[a/l,b/l,c/l]}\nfunction weather(x,z,t){let a=fb(x*.00045+t*.0005,z*.00045-t*.00022,679,3)*.5+.5,b=fields(x,z);let cloud=S(.28,.73,a),snow=S(.52,.78,a)*S(.36,.68,b.wet)*(1-S(.18,.29,b.temp));return {cloud,snow,wind:.22+cloud*.58,fog:cloud*.35+S(.74,.95,b.wet)*.16};}\n\nfunction packTerrain(a){const n=a.length/9,out=new Uint8Array(n*20),v=new DataView(out.buffer);for(let i=0;i<n;i++){let j=i*9,k=i*20;for(let t=0;t<3;t++){v.setFloat32(k+t*4,a[j+t],true);v.setInt8(k+12+t,Math.round(clamp(a[j+3+t],-1,1)*127));v.setUint8(k+16+t,Math.round(clamp(a[j+6+t])*255));}}return out;}\nfunction halfPositive(x){if(!(x>0))return 0;let e=Math.floor(Math.log2(x));if(e< -14)return Math.round(x*16777216);if(e>15)return 0x7bff;return Math.min(0x7bff,((e+15)<<10)+Math.round((x/2**e-1)*1024));}\nfunction packInstances(a){const n=a.length/7,out=new Uint8Array(n*20),v=new DataView(out.buffer);for(let i=0;i<n;i++){let j=i*7,k=i*20;for(let t=0;t<3;t++)v.setFloat32(k+t*4,a[j+t],true);for(let t=0;t<4;t++)v.setUint16(k+12+t*2,halfPositive(a[j+3+t]),true);}return out;}\nfunction packWater(a,indices){if(!indices.length)return {vertices:new Float32Array(0),indices:new Uint16Array(0)};let map=new Int32Array(a.length/9);map.fill(-1);let list=[],out=new Uint16Array(indices.length);for(let i=0;i<indices.length;i++){let j=indices[i];if(map[j]<0){map[j]=list.length/6;let k=j*9;list.push(a[k],a[k+1],a[k+2],a[k+6],a[k+7],a[k+8]);}out[i]=map[j];}return {vertices:new Float32Array(list),indices:out};}\n\n\n// Atmosphere profiles: horizon RGB, distance-fog multiplier, ground-mist density, height in metres,\n// wind, surf/water, birds, insects, night crickets. All 52 biome IDs are explicitly assigned.\nconst airGroups=[\n ['Open sea',[.58,.76,.83],1.04,.0016,22,[.52,.96,.07,.01,.01]],\n ['Coastal air',[.72,.82,.79],.94,.0014,15,[.48,.78,.22,.09,.08]],\n ['Wetland haze',[.64,.76,.69],.70,.0050,9,[.19,.35,.55,.65,.80]],\n ['Meadow air',[.76,.82,.73],1.10,.0018,7,[.38,.06,.64,.47,.70]],\n ['Woodland mist',[.62,.75,.66],.86,.0037,10,[.29,.04,.79,.36,.63]],\n ['Ancient canopy',[.55,.69,.62],.70,.0050,14,[.20,.08,.79,.47,.68]],\n ['Boreal air',[.66,.77,.78],1.02,.0028,11,[.42,.05,.34,.08,.09]],\n ['Alpine clarity',[.72,.82,.88],1.24,.0011,16,[.82,.03,.18,.04,.02]],\n ['Snow and ice',[.73,.84,.92],.96,.0021,20,[.80,.04,.06,.01,.01]],\n ['Tropical mist',[.62,.80,.70],.68,.0055,13,[.19,.16,.88,.89,.83]],\n ['Dry savanna',[.83,.77,.57],1.03,.0016,10,[.49,.01,.27,.48,.37]],\n ['Desert dust',[.88,.71,.51],.85,.0020,19,[.78,.00,.06,.08,.10]],\n ['Volcanic haze',[.68,.65,.68],.80,.0031,18,[.72,.00,.07,.03,.02]],\n ['Autumn air',[.84,.76,.65],.97,.0026,8,[.36,.04,.57,.24,.48]],\n ['Cloud forest',[.68,.81,.79],.53,.0060,25,[.40,.14,.58,.56,.56]],\n ['Freshwater shore',[.68,.81,.78],.80,.0035,9,[.23,.70,.55,.51,.67]],\n ['Flower heath',[.79,.76,.84],1.02,.0021,8,[.42,.04,.48,.57,.57]],\n ['Crystal highlands',[.72,.77,.89],1.06,.0017,18,[.66,.02,.12,.05,.07]]\n];\nconst airMap=[0,1,1,2,3,3,4,5,6,7,8,8,8,9,9,10,11,11,11,10,12,4,2,1,16,13,1,10,5,4,13,14,14,11,12,11,8,8,2,5,16,11,1,2,17,3,10,15,15,6,8,7];\nconst atmosphereProfiles=airMap.map((k,i)=>{let a=airGroups[k],col=palette[i];return {name:a[0],tint:a[1].map((v,j)=>mix(v,col[j],.10)),range:a[2]*(.96+(i%5)*.02),mist:a[3],height:a[4],sound:a[5].slice()};});\nfunction atmosphere(x,z){let tint=[0,0,0],sound=[0,0,0,0,0],range=0,mist=0,h=0,base=0,weight=0;let center=fields(x,z),id=biome(center,x,z);\n for(let [dx,dz,w] of [[0,0,4],[-28,0,1],[28,0,1],[0,-28,1],[0,28,1]]){let f=dx||dz?fields(x+dx,z+dz):center,p=atmosphereProfiles[biome(f,x+dx,z+dz)];for(let j=0;j<3;j++)tint[j]+=p.tint[j]*w;for(let j=0;j<5;j++)sound[j]+=p.sound[j]*w;range+=p.range*w;mist+=p.mist*w;h+=p.height*w;base+=Math.max(f.h,f.water)*w;weight+=w;}\n return {name:atmosphereProfiles[id].name,tint:tint.map(v=>v/weight),sound:sound.map(v=>v/weight),range:range/weight,mist:mist/weight,height:h/weight,base:base/weight,water:center.water,temp:center.temp,wet:center.wet};\n}\n\ng.World={atmosphere,atmosphereProfiles,packTerrain,packInstances,packWater,setSeed,hash,noise,fb,fields,height,biome,surface,normal,biomes:B,clamp,mix,S,weather};})(typeof self!=='undefined'?self:globalThis);\n\n\nconst W=World,SIZE=128,COUNT=53;\n// A common placement grid for all LODs: retain horizontal positions and scale.\nconst canopy={3:[19,22],4:[0,17],5:[0,17],6:[0,0,17,3],7:[0,16,1,23],8:[1,1,22],9:[1,20],12:[20,23],13:[4,4,5,22],14:[7,4],15:[6,6,21],16:[8,21],17:[8],18:[8,21],19:[6,20],21:[2,2,0],22:[19,5,22],24:[1,20],25:[3,3,18],26:[5,20],27:[20,6,0],28:[16,16,1],29:[17,17,1],30:[18,18,1],31:[22,4,16],32:[4,22],33:[21,8],34:[23],35:[],37:[23,1],38:[19,23],39:[17,0,19],40:[20],41:[21,21,8],43:[19,22],44:[23],45:[0,6],46:[20,6],47:[19,19,17],49:[20,20,1],51:[20]};\nconst density={3:.10,4:.03,5:.03,6:.26,7:.44,8:.38,9:.06,12:.035,13:.50,14:.45,15:.10,16:.025,17:.009,18:.03,19:.045,21:.30,22:.28,24:.06,25:.33,26:.02,27:.12,28:.24,29:.32,30:.24,31:.45,32:.21,33:.025,34:.015,37:.02,38:.09,39:.35,40:.025,41:.10,43:.15,44:.01,45:.02,46:.03,47:.15,49:.20,51:.015};\nconst floorPlants={3:[13,13,24],4:[11,11,12,12],5:[12,12,11],6:[11,24,14,32],7:[24,24,14,32,11],8:[11,32,14],9:[11,12,31],12:[31,11],13:[24,24,10,11],14:[24,11,32],15:[11,11,25],16:[25],17:[25],18:[25],19:[11,31],21:[12,11,24],22:[13,24],24:[31,31,11],25:[14,24,11],26:[13,11],27:[26,11,25],28:[24,32,14],29:[11,24,14],30:[11,12,14],31:[24,32,24],32:[24,32],33:[25],35:[],37:[32],38:[31,13,32],39:[24,24,24,14],40:[26,26,26,11],41:[25,11],43:[13,13,24],44:[15],45:[27,27,11],46:[11,25],47:[13,11,12],49:[11,31],51:[32]};\nconst solid=new Set([0,1,2,3,4,5,6,7,8,9,16,17,18,19,20,21,22,23,34,35,36,37,38,39,42,43]);\n// Open grasslands, understory, drylands. Unlisted biomes keep their native surface.\nconst cover={3:.64,4:1,5:1,6:.90,7:.51,8:.48,9:.91,12:.29,13:.63,14:.69,15:.84,\n 19:.40,21:1,22:.44,24:.76,25:.60,27:.79,28:.52,29:.90,30:.87,31:.54,38:.39,\n 39:.88,40:.85,43:.76,45:.92,46:.68,47:.88,49:.42};\n\n// Sample the actual two triangles drawn in a grid cell. Small plants otherwise\n// float above the ground or sink into it where the height function curves.\nfunction surfaceY(verts,N,u,v){\n let i=Math.min(N-1,Math.floor(u)),j=Math.min(N-1,Math.floor(v)),k=(j*(N+1)+i)*9+1;\n let a=verts[k],b=verts[k+9],c=verts[k+9*(N+1)],d=verts[k+9*(N+2)];\n u-=i;v-=j;\n return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);\n}\n\nself.onmessage=e=>{let {cx,cz,lod,seed,epoch}=e.data;W.setSeed(seed);let N=lod===0?48:lod===1?24:8,step=SIZE/N,ox=cx*SIZE,oz=cz*SIZE;let verts=new Float32Array((N+1)*(N+1)*9),water=new Float32Array((N+1)*(N+1)*9),idx=[],wi=[],hmin=1e5,hmax=-1e5,fs=[];\nfor(let j=0;j<=N;j++)for(let i=0;i<=N;i++){let x=ox+i*step,z=oz+j*step,f=W.fields(x,z),k=j*(N+1)+i;fs[k]=f;hmin=Math.min(hmin,f.h);hmax=Math.max(hmax,f.h)}\n// Normal samples use already computed interior heights, independent boundary samples at edge.\nfor(let j=0;j<=N;j++)for(let i=0;i<=N;i++){let k=j*(N+1)+i,x=ox+i*step,z=oz+j*step,f=fs[k],h=f.h,a=(i?fs[k-1].h:W.height(x-step,z))-(i<N?fs[k+1].h:W.height(x+step,z)),b=2*step,c=(j?fs[k-N-1].h:W.height(x,z-step))-(j<N?fs[k+N+1].h:W.height(x,z+step)),l=Math.hypot(a,b,c),n=[a/l,b/l,c/l];verts.set([x,h,z,...n,...W.surface(x,z,f)],k*9);water.set([x,f.water+.035,z,0,1,0,h-f.water,f.temp,0],k*9)}\nfor(let j=0;j<N;j++)for(let i=0;i<N;i++){let a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;idx.push(a,c,b,b,c,d);if(Math.min(...[a,b,c,d].map(k=>water[k*9+6]))<-.025)wi.push(a,c,b,b,c,d)}\nlet arr=Array.from(verts);let edges=[Array.from({length:N+1},(_,i)=>i),Array.from({length:N+1},(_,i)=>i*(N+1)+N),Array.from({length:N+1},(_,i)=>N*(N+1)+N-i),Array.from({length:N+1},(_,i)=>(N-i)*(N+1))];for(let edge of edges){let base=arr.length/9;for(let a of edge){let v=arr.slice(a*9,a*9+9);v[1]-=13;arr.push(...v)}for(let i=0;i<N;i++){let a=edge[i],b=edge[i+1],c=base+i,d=c+1;idx.push(a,b,c,b,d,c,a,c,b,b,c,d)}}verts=new Float32Array(arr);\nlet contacts=[];let batches=Array.from({length:COUNT},()=>[]),colliders=[];function put(type,x,z,s,yaw,variation,sy,h){\n // Water lilies float. Every other root belongs to this particular mesh.\n if(type!==28)h=surfaceY(verts,N,(x-ox)/step,(z-oz)/step);\n if(lod===0&&type!==28&&type!==29&&type!==30&&type!==52){\n let radius=type===16?2.5:type===9||type===47?1.25:type===38?2.1:\n    type<9||type>=16&&type<=23?1.35:type===10||type===24?.68:type===11||type===12?.28:.45;\n contacts.push(x,z,radius*s,type,h);\n}\nbatches[type].push(x,h,z,s,sy,yaw,variation);if(solid.has(type)&&lod===0&&s>.65){let radius=type===16?.9:type===38?1.4:type>=34?.55:type===9?.67:.23;colliders.push(x,z,s*radius,h,sy*(type===16?19:type>=34?3:3.8))}}\nlet spacing=5;for(let j=Math.floor(oz/spacing);j<Math.ceil((oz+SIZE)/spacing);j++)for(let i=Math.floor(ox/spacing);i<Math.ceil((ox+SIZE)/spacing);i++){let x=(i+.12+W.hash(i,j,12)*.76)*spacing,z=(j+.12+W.hash(i,j,13)*.76)*spacing;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;if(W.hash(i,j,77)>(lod===0?1:lod===1?.72:.28))continue;let f=W.fields(x,z),b=W.biome(f,x,z),r=W.hash(i,j,11),s=.65+W.hash(i,j,14)*.85,yaw=W.hash(i,j,15)*6.283,tint=.79+W.hash(i,j,17)*.36,sy=s*(.80+W.hash(i,j,29)*.45),dep=f.water-f.h;let types=canopy[b]||[],cluster=.35+W.S(-.35,.35,W.fb(x*.018,z*.018,200,3))*1.35;if(dep>.35){\n if(lod===0&&dep>.55&&dep<16&&f.temp>.24&&r<.38+.24*cluster){\n  const coral=f.water<.2&&f.temp>.45&&W.hash(i,j,301)<(b===42?.72:.37);\n  put(coral?29:30,x,z,s,yaw,tint,Math.min(sy*1.26,dep*(coral?.62:.44)),f.h);\n  // Low outgrowths break up the silhouettes of the larger reef colonies.\n  if(dep>2&&r<.49){\n   const dx=Math.cos(yaw)*s*.77,dz=Math.sin(yaw)*s*.77;\n   for(const sign of [-1,1]){\n    const px=x+dx*sign,pz=z+dz*sign;\n    if(px<ox||px>=ox+SIZE||pz<oz||pz>=oz+SIZE)continue;\n    const size=s*(.44+.16*sign);\n    put(coral&&sign===1?29:30,px,pz,size,yaw+sign,.85+r,size*.83,f.h);\n   }\n  }\n }\n continue}let slope=(r<(density[b]||0)*cluster||r>.77)?W.normal(x,z,2)[1]:1; /* LOD-independent slope */if(types.length&&r<(density[b]||0)*cluster&&slope>.67){let t=types[Math.floor(W.hash(i,j,19)*types.length)];if(t===16){s*=.9+W.hash(i,j,41)*.6;sy=s*(.9+W.hash(i,j,42)*.25)}put(t,x,z,s,yaw,tint,sy,f.h)}else if(r>.965||slope<.65&&r>.77||[11,18,20,23,32,33,34,37,44,51].includes(b)&&r>.85){let t=({18:36,20:34,32:35,33:36,34:34,37:38,44:39,51:38})[b]||9;put(t,x,z,s*(.5+W.hash(i,j,21)*1.15),yaw,tint,sy,f.h)}else if(lod<2&&r>.89&&types.length)put([7,28,39].includes(b)?41:10,x,z,s*.7,yaw,tint,sy*.7,f.h)}\nif(lod===0){let sp=1.8;for(let j=Math.floor(oz/sp);j<Math.ceil((oz+SIZE)/sp);j++)for(let i=Math.floor(ox/sp);i<Math.ceil((ox+SIZE)/sp);i++){let r=W.hash(i,j,41);if(r>.80)continue;let x=(i+W.hash(i,j,42))*sp,z=(j+W.hash(i,j,43))*sp;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),dep=f.water-f.h;if(dep>.1){if(dep<1.1&&f.water>1&&r<.08&&f.temp>.4)put(28,x,z,.8,W.hash(i,j,45)*6.28,1,.8,f.water+.035);\n else if(dep>.42&&dep<14&&r<.23&&f.temp>.24){\n  let size=.22+.37*W.hash(i,j,303);\n  put(30,x,z,size,W.hash(i,j,45)*6.28,.95+r,Math.min(size*.64,dep*.38),f.h);\n }\n continue}let a=floorPlants[b];if(!a?.length)continue;let chance=.16+W.S(-.25,.35,W.noise(x*.05,z*.05,212))*.60;if(r>chance)continue;let t=a[Math.floor(W.hash(i,j,47)*a.length)],s=.55+W.hash(i,j,44)*.95;put(t,x,z,s,W.hash(i,j,45)*6.28,.82+W.hash(i,j,46)*.29,s,f.h)}}\n// Landmark positions and scale are deterministic at regional scale, independent of LOD.\nfor(let j=Math.floor(oz/80);j<Math.ceil((oz+SIZE)/80);j++)for(let i=Math.floor(ox/80);i<Math.ceil((ox+SIZE)/80);i++){let x=(i+.18+W.hash(i,j,511)*.64)*80,z=(j+.18+W.hash(i,j,512)*.64)*80;if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let f=W.fields(x,z),b=W.biome(f,x,z),r=W.hash(i,j,513),a=({2:[40,38],6:[38,41],7:[16,41],11:[37,39],13:[16,35],16:[33,36],17:[33,36],18:[33,36],20:[34,34],23:[38,40],26:[40],28:[16,41],31:[16,35],32:[35,43],33:[33,36],34:[34],36:[37],37:[37,38],41:[33,36],42:[29],44:[39,39],49:[38],51:[38,39]})[b];if(a&&r<.37&&f.water-f.h<.15){let t=a[Math.floor(W.hash(i,j,514)*a.length)],s=.9+W.hash(i,j,515)*1.8;put(t,x,z,s,W.hash(i,j,516)*6.28,.95,s,f.h)}}\n\n// Living details: same world-cell positions at every terrain resolution.\nfor(let j=Math.floor(oz/8);j<Math.ceil((oz+SIZE)/8);j++)for(let i=Math.floor(ox/8);i<Math.ceil((ox+SIZE)/8);i++){\n let x=(i+.1+W.hash(i,j,1201)*.8)*8,z=(j+.1+W.hash(i,j,1202)*.8)*8;\n if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;\n let r=W.hash(i,j,1203);if(r>.52)continue;\n let f=W.fields(x,z),b=W.biome(f,x,z),dep=f.water-f.h,t=-1;\n if(f.temp<.28&&[10,11,12,36,37,50,51].includes(b)&&dep<.15&&r<.12)t=48;\n else if(dep>-.5&&dep<.48&&f.temp>.3&&f.wet>.42&&r<.48)t=45;\n else if(dep<-.1&&[4,5,9,21,30,40,45].includes(b)&&r<.36)t=44;\n else if(dep<-.1&&[6,7,8,13,25,28,29,31,39].includes(b)&&r<.10)t=46;\n else if(dep<-.1&&f.wet>.53&&r<.14)t=47;\n if(t<0||lod===2&&t<47||lod===1&&t<46&&W.hash(i,j,1204)>.55)continue;\n if(W.normal(x,z,2)[1]<.75)continue;\n let s=.65+W.hash(i,j,1205)*.8;\n put(t,x,z,s,W.hash(i,j,1206)*6.283,.86+W.hash(i,j,1207)*.22,s,f.h);\n}\n\n// Regional discoveries. World-space cell ownership prevents duplicates at chunk boundaries.\nfor(let j=Math.floor(oz/12);j<Math.ceil((oz+SIZE)/12);j++)for(let i=Math.floor(ox/12);i<Math.ceil((ox+SIZE)/12);i++){\n let x=(i+.12+.76*W.hash(i,j,1401))*12,z=(j+.12+.76*W.hash(i,j,1402))*12;\n if(x<ox||x>=ox+SIZE||z<oz||z>=oz+SIZE)continue;let r=W.hash(i,j,1403);if(r>.35)continue;\n let f=W.fields(x,z),b=W.biome(f,x,z),d=f.water-f.h,t=-1;\n if(d<-.12&&[9,12,19,23,24,26,27,37,49,51].includes(b)&&r<.16)t=49;\n else if(d<-.15&&[16,17,18,19,20,23,32,33,34,41,44,51].includes(b)&&r<.10)t=50;\n else if(d<-.12&&[6,7,8,13,21,25,28,29,31,38,39].includes(b)&&f.wet>.53&&r<.27)t=51;\n else if(d<.12&&d> -3.2&&[2,23,26].includes(b)&&r<.35)t=52;\n if(t<0||lod===2&&t>50||lod===1&&t===52)continue;\n if(W.normal(x,z,2)[1]<.68)continue;let s=.7+W.hash(i,j,1404)*.85;\n put(t,x,z,s,W.hash(i,j,1405)*6.283,.85+W.hash(i,j,1406)*.26,s,f.h);\n}\n// Small stream cascades follow actual sampled terrain, with a separate animated water-material flag.\n// The ribbon is generated only near a wet source, on descending slopes. No fluid simulation.\nlet ribbons=[],cascadeCount=0;\nif(lod<2){\n for(let j=Math.floor(oz/24);j<Math.ceil((oz+SIZE)/24);j++)for(let i=Math.floor(ox/24);i<Math.ceil((ox+SIZE)/24);i++){\n let x=(i+.15+.7*W.hash(i,j,1411))*24,z=(j+.15+.7*W.hash(i,j,1412))*24;\n if(x<ox+2||x>=ox+SIZE-2||z<oz+2||z>=oz+SIZE-2)continue;\n let f=W.fields(x,z),dep=f.water-f.h;if(f.temp<.27||f.wet<.48||f.water<1||dep<.10||dep>4.5)continue;\n let best=null;\n for(let k=0;k<8;k++){let a=k*Math.PI/4,dx=Math.cos(a),dz=Math.sin(a),end=W.fields(x+dx*8,z+dz*8);let drop=f.water-Math.max(end.h,end.water);if(drop>1.6&&(!best||drop>best.drop))best={dx,dz,drop};}\n if(!best)continue;\n let {dx,dz}=best,rows=[],prev=f.water+.11;\n for(let k=0;k<=8;k++){let px=x+dx*k,pz=z+dz*k,q=W.fields(px,pz),w=.52+(k/8)*.25,lx=px-dz*w,lz=pz+dx*w,rx=px+dz*w,rz=pz-dx*w;\n let lh=Math.max(W.height(lx,lz),q.water)+.13,rh=Math.max(W.height(rx,rz),q.water)+.13;\n if(k&&Math.max(lh,rh)>prev+.30)break;\n prev=Math.max(lh,rh);rows.push([lx,lh,lz,0,1,0,-(1+k*.18),q.temp,1,rx,rh,rz,0,1,0,-(1+k*.18),q.temp,1]);}\n if(rows.length<5||rows[0][1]-prev<1.2)continue;\n let base=water.length/9+ribbons.length/9;for(let row of rows)ribbons.push(...row);\n for(let k=0;k<rows.length-1;k++){let a=base+k*2;wi.push(a,a+2,a+1,a+1,a+2,a+3);}\n cascadeCount++;\n }\n}\nif(ribbons.length){let combined=new Float32Array(water.length+ribbons.length);combined.set(water);combined.set(ribbons,water.length);water=combined;}\nlet indices=new Uint16Array(idx),packedWater=W.packWater(water,wi),waterIndices=packedWater.indices,instances=batches.map(a=>W.packInstances(a)),co=new Float32Array(colliders);verts=W.packTerrain(verts);\n// The two padding bytes carry the meadow mask and tuft growth. Skirts\n// have the same material as their top edge but never spawn geometry.\nfor(let k=0;k<fs.length;k++){\n let f=fs[k],x=ox+(k%(N+1))*step,z=oz+Math.floor(k/(N+1))*step,b=W.biome(f,x,z);\n let mask=(cover[b]||0)*W.S(.04,.58,f.h-f.water)*W.S(.69,.94,verts[k*20+13]/127);\n let growth=.54+.52*W.noise(x*.105,z*.105,920)+.25*W.noise(x*.27,z*.27,921);\n // Signed normal padding carries seabed depth wherever grass cannot grow.\n verts[k*20+15]=f.water>f.h?-Math.min(127,Math.ceil((f.water-f.h)*8)):Math.round(127*W.clamp(growth));\n verts[k*20+19]=Math.round(255*mask);\n}\nlet skirt=fs.length;\nfor(let edge of edges)for(let k of edge){\n verts[skirt*20+15]=verts[k*20+15];verts[skirt*20+19]=verts[k*20+19];skirt++;\n}\nlet stamps=new Float32Array(contacts);\nconst hydro=lod===0&&waterIndices.length?new Float32Array(fs.length*2):null;\nif(hydro)for(let i=0;i<fs.length;i++){\n hydro[i*2]=fs[i].water;hydro[i*2+1]=fs[i].temp;\n}\nwater=packedWater.vertices;self.postMessage({cx,cz,lod,epoch,cells:N,hydro,verts,indices,water,waterIndices,instances,colliders:co,hmin,hmax,cascadeCount,stamps},[...(hydro?[hydro.buffer]:[]),stamps.buffer,verts.buffer,indices.buffer,water.buffer,waterIndices.buffer,co.buffer,...instances.map(a=>a.buffer)]);};\n"],{type:"text/javascript"}));</script><script>/* VERDANT II: continuous deterministic geography, climate and regional geology. Metres. */
 (function(g){'use strict';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t)},S=(a,b,x)=>smooth((x-a)/(b-a));
 let SEED=924;function setSeed(v){SEED=v|0}function hash(x,z,s=0){let h=Math.imul(x|0,374761393)+Math.imul(z|0,668265263)+Math.imul(SEED+s,1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}function noise(x,z,s=0){let ix=Math.floor(x),iz=Math.floor(z),u=smooth(x-ix),v=smooth(z-iz);return mix(mix(hash(ix,iz,s),hash(ix+1,iz,s),u),mix(hash(ix,iz+1,s),hash(ix+1,iz+1,s),u),v)*2-1}function fb(x,z,s=0,n=4){let sum=0,a=.55;for(let i=0;i<n;i++){sum+=noise(x,z,s+i*37)*a;x=x*2.03+13.1;z=z*2.03-7.3;a*=.49}return sum}
@@ -741,34 +741,72 @@ void main(){
  }
  vWorld=q;vNormal=nn;vShadow=lightVP*vec4(q,1.);gl_Position=vp*vec4(q,1.);
 }`;
+// Both tiles are orthographic, with the same depth and independent grid
+// snaps. Keep taps within each tile by ending the blend before its border.
+Shaders.sunShadows=`
+centroid in vec4 vShadow;
+uniform int shadowOn;
+uniform highp sampler2DShadow shadowTex;
+uniform vec3 detailUV,shadowScale;
+
+float tap(vec2 pixel,float z){
+ return textureLod(shadowTex,vec3(pixel*vec2(.5,1.)*shadowScale.z,z),0.);
+}
+// Combine adjacent taps into hardware bilinear comparisons. Weights depend
+// on subtexel position so the footprint moves continuously with the sun.
+float filterSun(vec2 uv,float depth,bool detail){
+ vec2 pixel=uv/shadowScale.z;
+ vec2 center=floor(pixel+.5);
+ vec2 f=pixel+.5-center;
+ center-=.5;
+ if(!detail){
+  center.x+=1./shadowScale.z;
+  float z=depth-.22*shadowScale.y*shadowScale.z;
+  vec2 a=3.-2.*f,b=1.+2.*f;
+  vec2 u=center+(2.-f)/a-1.,v=center+f/b+1.;
+  return (a.x*a.y*tap(u,z)+b.x*a.y*tap(vec2(v.x,u.y),z)
+         +a.x*b.y*tap(vec2(u.x,v.y),z)+b.x*b.y*tap(v,z))/16.;
+ }
+ float z=depth-.35*shadowScale.x*shadowScale.z;
+ vec2 a=4.-3.*f,b=1.+3.*f;
+ vec2 u=center+(3.-2.*f)/a-2.,v=center+(3.+f)/7.,w=center+f/b+2.;
+ return (a.y*(a.x*tap(u,z)+7.*tap(vec2(v.x,u.y),z)+b.x*tap(vec2(w.x,u.y),z))
+       +7.*(a.x*tap(vec2(u.x,v.y),z)+7.*tap(v,z)+b.x*tap(vec2(w.x,v.y),z))
+       +b.y*(a.x*tap(vec2(u.x,w.y),z)+7.*tap(vec2(v.x,w.y),z)+b.x*tap(w,z)))/144.;
+}
+float sunlight(){
+ if(shadowOn==0)return 1.;
+ vec3 q=vShadow.xyz*.5;
+ float edge=max(abs(q.x),abs(q.y));
+ if(edge>=.485||abs(q.z)>=.5)return 1.;
+ vec2 nearUV=q.xy*detailUV.z+detailUV.xy;
+ float outer=smoothstep(.35,.48,max(abs(nearUV.x),abs(nearUV.y)));
+ float detail=1.,wide=1.;
+ if(outer<1.)detail=filterSun(nearUV+.5,q.z+.5,true);
+ if(outer>0.)wide=filterSun(q.xy+.5,q.z+.5,false);
+ float strength=smoothstep(.005,.105,sun.y)*(1.-smoothstep(.39,.485,edge));
+ return mix(1.,mix(detail,wide,outer),strength);
+}`;
 Shaders.worldFS=`#version 300 es
 ${Shaders.common}
 centroid in vec3 vWorld,vNormal,vColor;
 centroid in vec2 vField;
 centroid in float vHeight;
-centroid in vec4 vShadow;
 uniform vec3 eye,sun,contactUV,feet;
+uniform mat4 bootL,bootR;
 uniform float day,fogDist,cloudiness,time;
-uniform int instanced,shadowOn;
-uniform highp sampler2DShadow shadowTex;
+uniform int instanced;
+${Shaders.sunShadows}
 uniform sampler2D paint,contacts;
 out vec4 frag;
 
-float shadow(vec3 n){
- if(shadowOn==0)return 1.;
- vec3 q=vShadow.xyz/vShadow.w*.5+.5;
- float edge=max(abs(q.x-.5),abs(q.y-.5));
- if(edge>=.5||q.z<0.||q.z>1.)return 1.;
- float texel=1./float(textureSize(shadowTex,0).x);
- float nl=max(dot(n,sun),.14);
- q.z-=.000065+texel*.43*sqrt(max(0.,1.-nl*nl))/nl;
- float s=.25*(texture(shadowTex,q+vec3(-.63,-.22,0)*texel)
-             +texture(shadowTex,q+vec3(.22,-.63,0)*texel)
-             +texture(shadowTex,q+vec3(.63,.22,0)*texel)
-             +texture(shadowTex,q+vec3(-.22,.63,0)*texel));
- return mix(1.,s,smoothstep(.12,.30,day)*(1.-smoothstep(.40,.5,edge)));
+// Thin, boot-aligned contact lobes detach naturally as each foot lifts.
+float sole(mat4 boot){
+ vec3 p=(vWorld-boot[3].xyz)*mat3(boot);
+ p.y+=.06;
+ p*=vec3(7.4,7.2,4.75);
+ return 1.-smoothstep(.04,1.3,dot(p,p));
 }
-
 vec3 ground(inout vec3 n,float dist,vec2 imprint){
  vec2 p=vWorld.xz;
  vec3 brush=texture(paint,p*.125).rgb;
@@ -837,7 +875,7 @@ void main(){
  vec2 uv=(vWorld.xz-contactUV.xy)*contactUV.z;
  vec2 imprint=texture(contacts,uv).rg*(1.-smoothstep(21.,27.,dist));
  vec3 c=instanced==0?ground(n,dist,imprint):vColor;
- float sh=shadow(n);
+ float sh=sunlight();
  float cloudShade=mix(1.,.60,smoothstep(.28,.73,noise(vWorld.xz*.003+vec2(time*.007,time*.002)))*cloudiness);
  float d=max(dot(n,sun),0.)*(1.-cloudiness*.43)*cloudShade;
  vec3 sunTint=mix(vec3(1.,.49,.22),vec3(1.,.95,.79),smoothstep(.015,.64,sun.y));
@@ -869,8 +907,13 @@ void main(){
   lit+=c*(vec3(.145,.117,.11)+rim*vec3(.29,.34,.39))*(.45+.55*day);
   lit+=vField.x*c*vec3(.98,1.28,1.65);
  }else{
-  vec3 offset=(vWorld-feet)*vec3(1.8,3.8,1.8);
-  lit*=ao*(1.-.35*(1.-smoothstep(.0,1.,dot(offset,offset))));
+  vec3 offset=(vWorld-feet)*vec3(1.55,2.5,1.55);
+  float r2=dot(offset,offset);
+  if(r2<1.){
+   float contact=max(sole(bootL),sole(bootR));
+   ao*=1.-.19*(1.-smoothstep(.0,1.,r2))-.39*contact;
+  }
+  lit*=ao;
  }
  float subDepth=instanced==0?max(0.,-vField.y*15.875):0.;
  if(subDepth>.01||underwater>.01){
@@ -917,7 +960,8 @@ precision highp float;
 precision highp int;
 layout(location=0)in vec3 p;
 layout(location=2)in vec3 col;
-uniform mat4 vp;
+uniform mat4 vp,lightVP;
+centroid out vec4 vShadow;
 uniform vec3 eye;
 uniform float time;
 out vec3 w;
@@ -929,6 +973,7 @@ void main(){
   float offset=swell(p.xz,time,p.y-.035,depth,temp)*(1.-smoothstep(85.,120.,distance(p.xz,eye.xz)));
   w.y+=offset;depth+=offset;
  }
+ vShadow=lightVP*vec4(w,1.);
  gl_Position=vp*vec4(w,1.);
 }`;
 Shaders.waterFS=`#version 300 es
@@ -939,16 +984,19 @@ uniform vec3 eye,sun;
 uniform float day,time,fogDist,cloudiness;
 uniform vec4 rings[6];
 uniform int wakeOn;
+${Shaders.sunShadows}
 out vec4 frag;
 void main(){
  if(depth<=.001)discard;
+ float sh=sunlight();
+ vec3 shade=mix(vec3(.57,.70,.81),vec3(1.),sh);
  vec2 p=w.xz;
  float fog=sceneFog(eye,w,fogDist);
  if(cascade>.5){
   float flow=depth*5.-time*2.6;
   float streak=noise(vec2(p.x*2.7+p.y*2.1,flow));
   float foam=smoothstep(.30,.76,streak*.65+.35*sin(flow*2.)*.5+.175);
-  vec3 c=mix(vec3(.24,.63,.66),vec3(.91,.98,.96),foam)*(.38+.62*day);
+  vec3 c=mix(vec3(.24,.63,.66),vec3(.91,.98,.96),foam)*(.38+.62*day)*shade;
   frag=vec4(finishColor(mix(c,airColor(eye,w,sun,day),fog)),.88);return;
  }
  vec3 v=normalize(eye-w);
@@ -989,17 +1037,17 @@ void main(){
   smoothstep(.04,.79,reflected.y));
  float cloud=noise(reflected.xz*4.3/max(.23,reflected.y)+vec2(time*.018,0.));
  sky=mix(sky,vec3(.94,.96,1.),day*smoothstep(.53,.79,cloud)*(.16+.46*cloudiness));
- vec3 c=mix(base*(.18+.82*day),sky,fresnel);
+ vec3 c=mix(base*(.18+.82*day)*shade,sky,fresnel);
  float spec=max(dot(reflect(-sun,n),v),0.);
  float glint=(pow(spec,136.)+.38*pow(spec,22.))*smoothstep(-.03,.12,sun.y)*(1.-.57*cloudiness);
- c+=vec3(1.,.84,.56)*glint;
+ c+=vec3(1.,.84,.56)*glint*sh;
  c+=vec3(.46,.61,.9)*pow(max(dot(reflect(-moonDir,n),v),0.),72.)*(1.-day);
  float surf=depth+.21*(change-.5)+.08*sin(time*1.7+a);
  float crest=1.-smoothstep(.02,.118,abs(surf-.13));
  float lace=1.-smoothstep(.0,.086,abs(surf-.47-.086*sin(b*3.+time)));
  float foam=clamp(crest*.85+lace*smoothstep(.32,.62,curl)*.78+
   ripples*(.42+.62*curl)+smoothstep(.73,.89,curl)*nearby*.26,0.,1.);
- c=mix(c,vec3(.89,1.,.95)*(.28+.72*day),foam);
+ c=mix(c,vec3(.89,1.,.95)*(.28+.72*day)*shade,foam);
  float alpha=mix(.22,.93,1.-exp(-path*.27));
  alpha=mix(alpha,1.,max(fresnel,foam*.96));
  // From below, a bright opening overhead grades into reflected blue.
@@ -1009,7 +1057,7 @@ void main(){
  c=mix(c,underside*(.21+.79*day)+foam*.25,underwater);
  alpha=mix(alpha,.94,underwater);
  float crack=pow(abs(sin(p.x*.8+change*4.)*sin(p.y*.6+curl)),12.);
- c=mix(c,vec3(.66,.81,.85)*(.35+.65*day)-crack*.11,ice);
+ c=mix(c,vec3(.66,.81,.85)*(.35+.65*day)*shade-crack*.11,ice);
  c=mix(c,airColor(eye,w,sun,day),fog);
  frag=vec4(finishColor(c),mix(alpha,.99,ice)*smoothstep(.0,.075,depth));
 }`;
@@ -1441,8 +1489,8 @@ function createAntialias(gl,makeProgram,quad){
 // the ground atlas and paint maps before choosing a framebuffer format.
 function renderPlan(w,h,dpr,quality,limit,samples,ram){
  const budget=(ram<=2?96:ram<=4?160:256)*1048576;
- const shadow=Math.min(quality.shadow,ram<=4?1024:2048);
- const available=budget-24*1048576-4*shadow*shadow;
+ const shadow=Math.min(quality.shadow,ram<=4?1024:2048,Math.floor(limit/2));
+ const available=budget-24*1048576-8*shadow*shadow;
  const pixels=Math.min(quality.pixels,Math.floor(available/16));
  const [width,height]=imageSize(w,h,dpr,{...quality,pixels},limit);
  const msaa=quality.msaa&&samples>1&&width*height*8*(1+samples)<=available;
@@ -1505,7 +1553,7 @@ function createPropRenderer(gl,models,attrs,hidden=()=>false){
   gl.bindVertexArray(null);
   const small=(type>=11&&type<=14)||(type>=24&&type<=32)||type===44||type===45;
   const tree=type<9||(type>=16&&type<=23)||type===49;
-  const casts=type<11||(type>=16&&type<=23)||(type>=33&&!small&&type!==52);
+  const casts=type!==11&&type!==32&&type!==52&&(type<28||type>30);
   const g={vao,buffer,count,small,casts,tree,aquatic:type>=28&&type<=30?type-27:0,footing:footingFor(Geometry.names[type],tree),wind:small?.34:tree?.10:0,
            words:new Uint32Array(320),used:0,bytes:0};
   groups.push(g);
@@ -1533,7 +1581,9 @@ function createPropRenderer(gl,models,attrs,hidden=()=>false){
   for(const c of chunks){
    for(const m of c.props){
     const {full,mid,far}=batches[m.type];
-    if(shadowPass&&!full.casts)continue;
+    // Small land plants only cast into the detail tile. The meadow
+    // carpet still receives light without sending every blade twice.
+    if(shadowPass&&(!full.casts||full.small&&!range))continue;
     const radius=models[m.type].radius*m.scale*(full.tree?1.22:1);
     for(let i=0;i<m.words.length;i+=5){
      const x=m.xyz[i],y=m.xyz[i+1],z=m.xyz[i+2];
@@ -1541,8 +1591,8 @@ function createPropRenderer(gl,models,attrs,hidden=()=>false){
      const d2=(x-eye[0])**2+(z-eye[2])**2;
      if(full.small&&(d2>=range*range||full.aquatic>1&&d2>=32*32))continue;
      if(!frustum.intersects(x,y,z,radius))continue;
-     const cutoff=full.small?18:full.tree?(shadowPass?34:76):40;
-     const batch=d2>cutoff*cutoff?far:shadowPass||d2>42*42?mid:full;
+     const cutoff=full.small?18:full.tree?(shadowPass?52:76):40;
+     const batch=d2>cutoff*cutoff?far:d2>42*42?mid:full;
      append(batch,m.words,i);
     }
    }
@@ -3118,15 +3168,42 @@ function upload(){let max=active?1:3,deadline=performance.now()+(active?3:8);whi
  if(!active)player.y=Math.max(nearHeight(player.x,player.z),W.fields(player.x,player.z).water)+1.7;
  ready=true;$('start').disabled=false;$('start').textContent='Enter the world  →'}if(!active&&!failed)$('status').textContent=`${chunks.size} / ${wanted.size} regions · ${gl.drawingBufferWidth} × ${gl.drawingBufferHeight} · ${aa.mode()}${warnings.length?' · reduced effects: '+warnings.join(', '):''}`;}
 function restart(){meadow.clear();const nextSeed=(Number($('seed').value)||0)|0;if(nextSeed!==seed){collection.reset();collectionUI.refresh();}seed=nextSeed;clearAim();W.setSeed(seed);epoch++;for(let c of chunks.values())freeChunk(c);chunks.clear();pending.clear();results=[];queue=[];ready=false;$('start').disabled=true;$('start').textContent='Generating landscape…';resetPos();stream(true)}
-let shadow={size:0,tex:null,fbo:null};function setupShadow(size){size=progs.shadow?Math.min(size,gl.getParameter(gl.MAX_TEXTURE_SIZE)||1024):0;shadowFrame=-100;if(shadow.tex)gl.deleteTexture(shadow.tex);if(shadow.fbo)gl.deleteFramebuffer(shadow.fbo);let tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,size||1,size||1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
-gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
-let fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);let ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);shadow={size:ok?size:0,tex,fbo}}
+// One comparison texture, two square viewports. The two projections share
+// a light basis and depth range, so a single varying suffices for both.
+const shadowWidths=[24,128],shadowDepth=360;
+let shadow={size:0,tex:null,fbo:null};
+function setupShadow(requested){
+ const size=progs.shadow?requested:0;
+ if(shadow.tex)gl.deleteTexture(shadow.tex);
+ if(shadow.fbo)gl.deleteFramebuffer(shadow.fbo);
+ const tex=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,size*2||1,size||1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
+ const fbo=size?gl.createFramebuffer():null;
+ shadow={requested,size,tex,fbo,centers:[],matrices:[],active:false};
+ if(!size)return;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);
+ gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+ const ok=fbo&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ if(!ok){
+  setupShadow(size>1024?1024:0);
+  shadow.requested=requested;
+ }
+}
 let plan;
 function resize(){
  if(document.hidden)return;
  plan=renderPlan(innerWidth,innerHeight,devicePixelRatio||1,quality,aa.limit,aa.maxSamples,navigator.deviceMemory||4);
  const {width,height}=plan;
- if(!shadow.tex||shadow.size!==plan.shadow)setupShadow(plan.shadow);
+ if(!shadow.tex||shadow.requested!==plan.shadow)setupShadow(plan.shadow);
  if(canvas.width!==width)canvas.width=width;
  if(canvas.height!==height)canvas.height=height;
  aa.resize(gl.drawingBufferWidth,gl.drawingBufferHeight,plan.msaa);
@@ -3303,40 +3380,70 @@ function movement(dt){
  stream();
 }
 function sunState(){let mode=$('timeMode').value;if(mode==='cycle'){if(active)hour=(hour+dtGlobal*24/(Number($('cycleLength').value)||720))%24;}else{let target={dawn:5.65,morning:8,noon:12,sunset:17.48,night:0}[mode];let diff=((target-hour+36)%24)-12;hour=(hour+diff*(1-Math.exp(-dtGlobal*2.0))+24)%24;if(Math.abs(diff)<.002)hour=target;}let a=(hour-6)/24*2*Math.PI,sun=norm([Math.cos(a),Math.sin(a)*.94,-.24]),moon=norm([-Math.cos(a),-Math.sin(a)*.87,.36]);let day=W.S(-.19,.24,sun[1]);return {sun,moon,day}}
-let climate={cloud:.3,snow:0,wind:.35,fog:0},dtGlobal=0,frame=0,lightVP=new Float32Array(16),shadowFrame=-100,statTime=0,statFrames=0,last=performance.now();
+let climate={cloud:.3,snow:0,wind:.35,fog:0},dtGlobal=0,frame=0,statTime=0,statFrames=0,last=performance.now();
 function visible(c,eye,f){let x=c.cx*SIZE+SIZE/2-eye[0],z=c.cz*SIZE+SIZE/2-eye[2],d=Math.hypot(x,z);return d<200||x*f[0]+z*f[2]>-110&&d<quality.radius*SIZE+140}
 function drawTerrain(m){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0)}
-function drawShadow(eye,sun,day){
- if(!shadow.size||day<.12)return;
- // Render against the same wind phase and light direction as the color pass.
- shadowFrame=frame;
- const center=[eye[0],eye[1]-10,eye[2]],lf=mul(sun,-1),lr=norm(cross(lf,[0,1,0])),lu=cross(lr,lf);
- // Snap camera travel relative to the last shadow center. Snapping the
- // world origin instead makes the grid jitter as the sun rotates far from spawn.
- const halfWidth=55,texel=2*halfWidth/shadow.size;
- const delta=sub(center,shadow.center||center);
+// Snap travel independently in light space. Relative deltas keep the grid
+// stable as the sun turns, even many kilometres from the world origin.
+function snapShadow(center,previous,right,up,pitch){
+ const delta=sub(center,previous||center);
  function residual(axis){
   const d=dot(axis,delta);
-  return mul(axis,d-Math.round(d/texel)*texel);
+  return mul(axis,d-Math.round(d/pitch)*pitch);
  }
- shadow.center=sub(center,add(residual(lr),residual(lu)));
- const le=add(shadow.center,mul(sun,180));
- lightVP=matMul(ortho(halfWidth,.1,350),view(le,lf,lr,lu));
- gl.bindFramebuffer(gl.FRAMEBUFFER,shadow.fbo);gl.viewport(0,0,shadow.size,shadow.size);
- gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+ return sub(center,add(residual(right),residual(up)));
+}
+function drawShadow(sun){
+ shadow.active=shadow.size>0&&sun[1]>.005;
+ if(!shadow.active)return;
+ const center=[player.x,player.y-.75,player.z],lf=mul(sun,-1);
+ const lr=norm(cross(lf,[0,1,0])),lu=cross(lr,lf);
+ const n=shadow.size;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,shadow.fbo);
+ gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
+ gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+ // Offset the caster plane by its raster slope. Bumps painted onto the
+ // receiver no longer move its shadow or lift thin objects off the ground.
+ gl.enable(gl.POLYGON_OFFSET_FILL);
  const p=progs.shadow;
- p.use();p.i('groundGrid',4);p.u('vp',lightVP);p.u('lightVP',lightVP);p.u('time',time);p.u('wind',0);
- lightFrustum.update(lightVP);
- const casters=[];
- p.i('instanced',0);
- for(const c of chunks.values()){
-  const dx=c.cx*SIZE+64-center[0],dz=c.cz*SIZE+64-center[2];
-  if(Math.hypot(dx,dz)>190)continue;
-  casters.push(c);drawTerrain(c.terrain);
+ p.use();p.i('groundGrid',4);p.u('time',time);p.u('eye',center);
+ for(let i=0;i<2;i++){
+  const width=shadowWidths[i];
+  const snapped=snapShadow(center,shadow.centers[i],lr,lu,width/n);
+  shadow.centers[i]=snapped;
+  const le=add(snapped,mul(sun,shadowDepth/2));
+  const vp=matMul(ortho(width/2,0,shadowDepth),view(le,lf,lr,lu));
+  shadow.matrices[i]=vp;
+  gl.viewport(i*n,0,n,n);
+  // Allow for the wider near filter, especially on open, grazing slopes.
+  gl.polygonOffset(i===0?4.25:2.7,2);
+  p.u('vp',vp);p.i('instanced',0);p.u('wind',0);
+  lightFrustum.update(vp);
+  const casters=[];
+  for(const c of chunks.values()){
+   const x=(c.cx+.5)*SIZE,z=(c.cz+.5)*SIZE,y=(c.hmin+c.hmax)*.5;
+   const radius=Math.hypot(SIZE*.707107,c.hmax-y);
+   // Keep off-camera casters, including tall trees over a chunk boundary.
+   if(!lightFrustum.intersects(x,y,z,radius+40))continue;
+   casters.push(c);
+   if(lightFrustum.intersects(x,y,z,radius))drawTerrain(c.terrain);
+  }
+  gl.polygonOffset(i===0?3.35:2.4,2);
+  propsRenderer.draw(p,casters,lightFrustum,center,climate.wind,i===0?21:0,true);
+  avatar.draw(p);
  }
- propsRenderer.draw(p,casters,lightFrustum,eye,climate.wind,0,true);
- avatar.draw(p);
+ gl.disable(gl.POLYGON_OFFSET_FILL);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ const shift=sub(shadow.centers[1],shadow.centers[0]);
+ shadow.detail=[dot(shift,lr)/shadowWidths[0],dot(shift,lu)/shadowWidths[0],shadowWidths[1]/shadowWidths[0]];
+}
+function bindShadows(p){
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);p.i('shadowTex',0);
+ p.i('shadowOn',shadow.active?1:0);
+ if(!shadow.active)return;
+ p.u('lightVP',shadow.matrices[1]);
+ p.u('detailUV',shadow.detail);
+ p.u('shadowScale',[shadowWidths[0]/shadowDepth,shadowWidths[1]/shadowDepth,1/shadow.size]);
 }
 // Small deterministic wildlife populations; all individual flight motion is GPU-side.
 let wildlife=[],wildlifeKey='';
@@ -3423,7 +3530,7 @@ function render(){
  immersion=sea.depth>.025?W.S(-.045,.085,sea.level-eye[1]):0;
  const r=norm(cross(f,[0,1,0])),u=cross(r,f),aspect=gl.drawingBufferWidth/gl.drawingBufferHeight,fov=cameraView.fov()*Math.PI/180;
  const vp=matMul(perspective(fov,aspect,.12,1600),view(eye,f,r,u)),{sun,moon,day}=sunState();
- updateAmbience(air,day);drawShadow(eye,sun,day);
+ updateAmbience(air,day);drawShadow(sun);
  aa.begin();
  gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
  gl.clearColor(.2,.35,.4,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -3433,12 +3540,11 @@ function render(){
  p.u('cloudiness',climate.cloud);p.u('snow',climate.snow);
  gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);let visibleChunks=[...chunks.values()].filter(c=>visible(c,eye,f));
- p=progs.world;p.use();p.i('groundGrid',4);setAir(p,moon,eye,day);p.u('vp',vp);p.u('lightVP',lightVP);
+ p=progs.world;p.use();p.i('groundGrid',4);setAir(p,moon,eye,day);p.u('vp',vp);bindShadows(p);
  p.u('eye',eye);p.u('sun',sun);p.u('day',day);p.u('time',time);p.u('fogDist',fog);p.u('focalPixels',gl.drawingBufferHeight/(2*Math.tan(fov/2)));
  p.u('cloudiness',climate.cloud);
  p.u('feet',[player.x,player.y-1.7,player.z]);
- p.i('shadowOn',shadow.size&&day>.12&&shadowFrame===frame?1:0);
- gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);p.i('shadowTex',0);
+ p.u('bootL',avatar.socket('footL'));p.u('bootR',avatar.socket('footR'));
  meadow.prepare(p,chunks,eye,quality.grass,groundRevision);
  p.i('instanced',0);p.u('wind',0);for(let c of visibleChunks)drawTerrain(c.terrain);
  cameraFrustum.update(vp);
@@ -3447,7 +3553,7 @@ function render(){
  if(cameraView.visible())avatar.draw(p);
  if(immersion<1)birds.draw(vp,eye,day,sun);
  aquatic.draw(vp,eye,day,cameraFrustum);
- p=progs.water;p.use();setAir(p,moon,eye,day);p.u('vp',vp);
+ p=progs.water;p.use();bindShadows(p);setAir(p,moon,eye,day);p.u('vp',vp);
  p.u('eye',eye);p.u('sun',sun);p.u('day',day);p.u('time',time);p.u('fogDist',fog);
  p.u('cloudiness',climate.cloud);
  p.i('wakeOn',wake.active(time)?1:0);p.u('rings[0]',wake.rings);
@@ -3468,7 +3574,7 @@ function render(){
 }
 function hud(){let f=W.fields(player.x,player.z),b=W.biome(f,player.x,player.z);$('biome').textContent=W.biomes[b][0];$('coords').textContent=`${Math.round(player.x)} E  /  ${Math.round(-player.z)} N  ·  ${player.swim?(player.depth>0?player.depth.toFixed(1)+" m deep":"Swimming"):Math.round(f.h)+" m elevation"} · ${climate.snow>.14?'Snow':climate.cloud>.55?'Cloudy':'Fair'} · ${air.name}`;$('distance').textContent=travel<1000?`${Math.round(travel)} m`:`${(travel/1000).toFixed(2)} km`;$('clock').textContent=String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour%1*60)).padStart(2,'0')}
 function memoryStats(){
- const targets=gl.drawingBufferWidth*gl.drawingBufferHeight*8+aa.bytes()+shadow.size**2*4;
+ const targets=gl.drawingBufferWidth*gl.drawingBufferHeight*8+aa.bytes()+shadow.size**2*8;
  const terrain=[...chunks.values()].reduce((sum,c)=>sum+c.terrain.bytes+(c.water?.bytes||0),0);
  const models=meshBuffers.reduce((sum,m)=>sum+m.bytes,0)+avatar.bytes+birds.bytes+aquatic.bytes;
  const buffers=terrain+models+meadow.stats().instanceBytes+propsRenderer.stats().bufferBytes;
@@ -3481,6 +3587,6 @@ let raf=0;function tick(now){raf=0;if(document.hidden)return;let elapsed=now-las
  }else{resize();last=performance.now();statTime=last;statFrames=0;pump();if(!raf)raf=requestAnimationFrame(tick);}});
 window.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$('error').hidden=false;$('error').textContent='The graphics context was lost. Reload the page or use a lower graphics preset.'});workerPool();W.setSeed(seed);resetPos();resize();stream(true);raf=requestAnimationFrame(tick);
 // Read-only debug stats for testing, no game state changes.
-window.verdantStats=()=>({minimap:minimap.stats(),inventory:{mushrooms:collection.count('mushroom'),items:collection.count(),berriesEaten:collection.eaten(),slots:collection.slots.map(s=>s&&({...s})),removed:collection.removed()},ready,active,seed,water:{swim:player.swim,wading:player.wading,depth:player.depth,immersion,...aquatic.stats()},memory:memoryStats(),birds:birds.count(),camera:cameraView.third()?'third':'first',avatar:{weapon:avatar.weapon(),attacking:avatar.attacking(),outfit:avatar.outfit,visible:cameraView.visible(),pose:avatar.state(),triangles:avatar.triangles},regions:chunks.size,wanted:wanted.size,cascades:[...chunks.values()].reduce((s,c)=>s+c.cascades,0),instances:[...chunks.values()].reduce((s,c)=>s+c.props.reduce((s,m)=>s+m.instances,0),0),hour,atmosphere:air.name,audioBytes:audio?.bytes||0,renderScale:gl.drawingBufferWidth/Math.max(1,innerWidth*(devicePixelRatio||1)),resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],antiAliasing:aa.mode(),queuedResults:results.length,sharedMeshBytes:meshBuffers.reduce((s,m)=>s+m.bytes,0),meadow:meadow.stats(),props:propsRenderer.stats(),geometryBytes:propsRenderer.stats().bufferBytes+meadow.stats().instanceBytes+[...chunks.values()].reduce((s,c)=>s+(c.hydro?.byteLength||0)+(c.ground?.bytes||0)+c.colliders.byteLength+c.terrain.bytes+(c.water?.bytes||0)+c.props.reduce((s,m)=>s+m.bytes,0),0),position:[player.x,player.y,player.z],biome:W.biomes[W.biome(W.fields(player.x,player.z),player.x,player.z)][0]});
+window.verdantStats=()=>({shadows:{active:shadow.active,tile:shadow.size,bytes:shadow.size**2*8},minimap:minimap.stats(),inventory:{mushrooms:collection.count('mushroom'),items:collection.count(),berriesEaten:collection.eaten(),slots:collection.slots.map(s=>s&&({...s})),removed:collection.removed()},ready,active,seed,water:{swim:player.swim,wading:player.wading,depth:player.depth,immersion,...aquatic.stats()},memory:memoryStats(),birds:birds.count(),camera:cameraView.third()?'third':'first',avatar:{weapon:avatar.weapon(),attacking:avatar.attacking(),outfit:avatar.outfit,visible:cameraView.visible(),pose:avatar.state(),triangles:avatar.triangles},regions:chunks.size,wanted:wanted.size,cascades:[...chunks.values()].reduce((s,c)=>s+c.cascades,0),instances:[...chunks.values()].reduce((s,c)=>s+c.props.reduce((s,m)=>s+m.instances,0),0),hour,atmosphere:air.name,audioBytes:audio?.bytes||0,renderScale:gl.drawingBufferWidth/Math.max(1,innerWidth*(devicePixelRatio||1)),resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],antiAliasing:aa.mode(),queuedResults:results.length,sharedMeshBytes:meshBuffers.reduce((s,m)=>s+m.bytes,0),meadow:meadow.stats(),props:propsRenderer.stats(),geometryBytes:propsRenderer.stats().bufferBytes+meadow.stats().instanceBytes+[...chunks.values()].reduce((s,c)=>s+(c.hydro?.byteLength||0)+(c.ground?.bytes||0)+c.colliders.byteLength+c.terrain.bytes+(c.water?.bytes||0)+c.props.reduce((s,m)=>s+m.bytes,0),0),position:[player.x,player.y,player.z],biome:W.biomes[W.biome(W.fields(player.x,player.z),player.x,player.z)][0]});
 
 </script></body></html>

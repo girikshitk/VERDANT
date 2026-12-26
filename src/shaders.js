@@ -182,34 +182,72 @@ void main(){
  }
  vWorld=q;vNormal=nn;vShadow=lightVP*vec4(q,1.);gl_Position=vp*vec4(q,1.);
 }`;
+// Both tiles are orthographic, with the same depth and independent grid
+// snaps. Keep taps within each tile by ending the blend before its border.
+Shaders.sunShadows=`
+centroid in vec4 vShadow;
+uniform int shadowOn;
+uniform highp sampler2DShadow shadowTex;
+uniform vec3 detailUV,shadowScale;
+
+float tap(vec2 pixel,float z){
+ return textureLod(shadowTex,vec3(pixel*vec2(.5,1.)*shadowScale.z,z),0.);
+}
+// Combine adjacent taps into hardware bilinear comparisons. Weights depend
+// on subtexel position so the footprint moves continuously with the sun.
+float filterSun(vec2 uv,float depth,bool detail){
+ vec2 pixel=uv/shadowScale.z;
+ vec2 center=floor(pixel+.5);
+ vec2 f=pixel+.5-center;
+ center-=.5;
+ if(!detail){
+  center.x+=1./shadowScale.z;
+  float z=depth-.22*shadowScale.y*shadowScale.z;
+  vec2 a=3.-2.*f,b=1.+2.*f;
+  vec2 u=center+(2.-f)/a-1.,v=center+f/b+1.;
+  return (a.x*a.y*tap(u,z)+b.x*a.y*tap(vec2(v.x,u.y),z)
+         +a.x*b.y*tap(vec2(u.x,v.y),z)+b.x*b.y*tap(v,z))/16.;
+ }
+ float z=depth-.35*shadowScale.x*shadowScale.z;
+ vec2 a=4.-3.*f,b=1.+3.*f;
+ vec2 u=center+(3.-2.*f)/a-2.,v=center+(3.+f)/7.,w=center+f/b+2.;
+ return (a.y*(a.x*tap(u,z)+7.*tap(vec2(v.x,u.y),z)+b.x*tap(vec2(w.x,u.y),z))
+       +7.*(a.x*tap(vec2(u.x,v.y),z)+7.*tap(v,z)+b.x*tap(vec2(w.x,v.y),z))
+       +b.y*(a.x*tap(vec2(u.x,w.y),z)+7.*tap(vec2(v.x,w.y),z)+b.x*tap(w,z)))/144.;
+}
+float sunlight(){
+ if(shadowOn==0)return 1.;
+ vec3 q=vShadow.xyz*.5;
+ float edge=max(abs(q.x),abs(q.y));
+ if(edge>=.485||abs(q.z)>=.5)return 1.;
+ vec2 nearUV=q.xy*detailUV.z+detailUV.xy;
+ float outer=smoothstep(.35,.48,max(abs(nearUV.x),abs(nearUV.y)));
+ float detail=1.,wide=1.;
+ if(outer<1.)detail=filterSun(nearUV+.5,q.z+.5,true);
+ if(outer>0.)wide=filterSun(q.xy+.5,q.z+.5,false);
+ float strength=smoothstep(.005,.105,sun.y)*(1.-smoothstep(.39,.485,edge));
+ return mix(1.,mix(detail,wide,outer),strength);
+}`;
 Shaders.worldFS=`#version 300 es
 ${Shaders.common}
 centroid in vec3 vWorld,vNormal,vColor;
 centroid in vec2 vField;
 centroid in float vHeight;
-centroid in vec4 vShadow;
 uniform vec3 eye,sun,contactUV,feet;
+uniform mat4 bootL,bootR;
 uniform float day,fogDist,cloudiness,time;
-uniform int instanced,shadowOn;
-uniform highp sampler2DShadow shadowTex;
+uniform int instanced;
+${Shaders.sunShadows}
 uniform sampler2D paint,contacts;
 out vec4 frag;
 
-float shadow(vec3 n){
- if(shadowOn==0)return 1.;
- vec3 q=vShadow.xyz/vShadow.w*.5+.5;
- float edge=max(abs(q.x-.5),abs(q.y-.5));
- if(edge>=.5||q.z<0.||q.z>1.)return 1.;
- float texel=1./float(textureSize(shadowTex,0).x);
- float nl=max(dot(n,sun),.14);
- q.z-=.000065+texel*.43*sqrt(max(0.,1.-nl*nl))/nl;
- float s=.25*(texture(shadowTex,q+vec3(-.63,-.22,0)*texel)
-             +texture(shadowTex,q+vec3(.22,-.63,0)*texel)
-             +texture(shadowTex,q+vec3(.63,.22,0)*texel)
-             +texture(shadowTex,q+vec3(-.22,.63,0)*texel));
- return mix(1.,s,smoothstep(.12,.30,day)*(1.-smoothstep(.40,.5,edge)));
+// Thin, boot-aligned contact lobes detach naturally as each foot lifts.
+float sole(mat4 boot){
+ vec3 p=(vWorld-boot[3].xyz)*mat3(boot);
+ p.y+=.06;
+ p*=vec3(7.4,7.2,4.75);
+ return 1.-smoothstep(.04,1.3,dot(p,p));
 }
-
 vec3 ground(inout vec3 n,float dist,vec2 imprint){
  vec2 p=vWorld.xz;
  vec3 brush=texture(paint,p*.125).rgb;
@@ -278,7 +316,7 @@ void main(){
  vec2 uv=(vWorld.xz-contactUV.xy)*contactUV.z;
  vec2 imprint=texture(contacts,uv).rg*(1.-smoothstep(21.,27.,dist));
  vec3 c=instanced==0?ground(n,dist,imprint):vColor;
- float sh=shadow(n);
+ float sh=sunlight();
  float cloudShade=mix(1.,.60,smoothstep(.28,.73,noise(vWorld.xz*.003+vec2(time*.007,time*.002)))*cloudiness);
  float d=max(dot(n,sun),0.)*(1.-cloudiness*.43)*cloudShade;
  vec3 sunTint=mix(vec3(1.,.49,.22),vec3(1.,.95,.79),smoothstep(.015,.64,sun.y));
@@ -310,8 +348,13 @@ void main(){
   lit+=c*(vec3(.145,.117,.11)+rim*vec3(.29,.34,.39))*(.45+.55*day);
   lit+=vField.x*c*vec3(.98,1.28,1.65);
  }else{
-  vec3 offset=(vWorld-feet)*vec3(1.8,3.8,1.8);
-  lit*=ao*(1.-.35*(1.-smoothstep(.0,1.,dot(offset,offset))));
+  vec3 offset=(vWorld-feet)*vec3(1.55,2.5,1.55);
+  float r2=dot(offset,offset);
+  if(r2<1.){
+   float contact=max(sole(bootL),sole(bootR));
+   ao*=1.-.19*(1.-smoothstep(.0,1.,r2))-.39*contact;
+  }
+  lit*=ao;
  }
  float subDepth=instanced==0?max(0.,-vField.y*15.875):0.;
  if(subDepth>.01||underwater>.01){
@@ -358,7 +401,8 @@ precision highp float;
 precision highp int;
 layout(location=0)in vec3 p;
 layout(location=2)in vec3 col;
-uniform mat4 vp;
+uniform mat4 vp,lightVP;
+centroid out vec4 vShadow;
 uniform vec3 eye;
 uniform float time;
 out vec3 w;
@@ -370,6 +414,7 @@ void main(){
   float offset=swell(p.xz,time,p.y-.035,depth,temp)*(1.-smoothstep(85.,120.,distance(p.xz,eye.xz)));
   w.y+=offset;depth+=offset;
  }
+ vShadow=lightVP*vec4(w,1.);
  gl_Position=vp*vec4(w,1.);
 }`;
 Shaders.waterFS=`#version 300 es
@@ -380,16 +425,19 @@ uniform vec3 eye,sun;
 uniform float day,time,fogDist,cloudiness;
 uniform vec4 rings[6];
 uniform int wakeOn;
+${Shaders.sunShadows}
 out vec4 frag;
 void main(){
  if(depth<=.001)discard;
+ float sh=sunlight();
+ vec3 shade=mix(vec3(.57,.70,.81),vec3(1.),sh);
  vec2 p=w.xz;
  float fog=sceneFog(eye,w,fogDist);
  if(cascade>.5){
   float flow=depth*5.-time*2.6;
   float streak=noise(vec2(p.x*2.7+p.y*2.1,flow));
   float foam=smoothstep(.30,.76,streak*.65+.35*sin(flow*2.)*.5+.175);
-  vec3 c=mix(vec3(.24,.63,.66),vec3(.91,.98,.96),foam)*(.38+.62*day);
+  vec3 c=mix(vec3(.24,.63,.66),vec3(.91,.98,.96),foam)*(.38+.62*day)*shade;
   frag=vec4(finishColor(mix(c,airColor(eye,w,sun,day),fog)),.88);return;
  }
  vec3 v=normalize(eye-w);
@@ -430,17 +478,17 @@ void main(){
   smoothstep(.04,.79,reflected.y));
  float cloud=noise(reflected.xz*4.3/max(.23,reflected.y)+vec2(time*.018,0.));
  sky=mix(sky,vec3(.94,.96,1.),day*smoothstep(.53,.79,cloud)*(.16+.46*cloudiness));
- vec3 c=mix(base*(.18+.82*day),sky,fresnel);
+ vec3 c=mix(base*(.18+.82*day)*shade,sky,fresnel);
  float spec=max(dot(reflect(-sun,n),v),0.);
  float glint=(pow(spec,136.)+.38*pow(spec,22.))*smoothstep(-.03,.12,sun.y)*(1.-.57*cloudiness);
- c+=vec3(1.,.84,.56)*glint;
+ c+=vec3(1.,.84,.56)*glint*sh;
  c+=vec3(.46,.61,.9)*pow(max(dot(reflect(-moonDir,n),v),0.),72.)*(1.-day);
  float surf=depth+.21*(change-.5)+.08*sin(time*1.7+a);
  float crest=1.-smoothstep(.02,.118,abs(surf-.13));
  float lace=1.-smoothstep(.0,.086,abs(surf-.47-.086*sin(b*3.+time)));
  float foam=clamp(crest*.85+lace*smoothstep(.32,.62,curl)*.78+
   ripples*(.42+.62*curl)+smoothstep(.73,.89,curl)*nearby*.26,0.,1.);
- c=mix(c,vec3(.89,1.,.95)*(.28+.72*day),foam);
+ c=mix(c,vec3(.89,1.,.95)*(.28+.72*day)*shade,foam);
  float alpha=mix(.22,.93,1.-exp(-path*.27));
  alpha=mix(alpha,1.,max(fresnel,foam*.96));
  // From below, a bright opening overhead grades into reflected blue.
@@ -450,7 +498,7 @@ void main(){
  c=mix(c,underside*(.21+.79*day)+foam*.25,underwater);
  alpha=mix(alpha,.94,underwater);
  float crack=pow(abs(sin(p.x*.8+change*4.)*sin(p.y*.6+curl)),12.);
- c=mix(c,vec3(.66,.81,.85)*(.35+.65*day)-crack*.11,ice);
+ c=mix(c,vec3(.66,.81,.85)*(.35+.65*day)*shade-crack*.11,ice);
  c=mix(c,airColor(eye,w,sun,day),fog);
  frag=vec4(finishColor(c),mix(alpha,.99,ice)*smoothstep(.0,.075,depth));
 }`;
